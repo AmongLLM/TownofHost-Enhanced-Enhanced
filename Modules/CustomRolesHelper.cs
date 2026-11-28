@@ -453,7 +453,7 @@ public static class CustomRolesHelper
             CustomRoles.Charmed => Cultist.CanBeCharmed(target),
             CustomRoles.Madmate => recruiter.Is(CustomRoles.Gangster) ? target.CanBeMadmate(forGangster: true) : target.CanBeMadmate(forAdmirer: true),
             CustomRoles.Admired => Admirer.CanBeAdmired(target, recruiter),
-            CustomRoles.Enchanted => Ritualist.CanBeConverted(target),
+            CustomRoles.Enchanted => Ritualist.CanBeConverted(target, recruiter),
             CustomRoles.Recruit => Jackal.CanBeSidekick(target),
             CustomRoles.Infected => Infectious.CanBeBitten(target),
             CustomRoles.Contagious => target.CanBeInfected(),

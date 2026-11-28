@@ -290,13 +290,13 @@ internal class Ritualist : CovenManager
         }
         return false;
     }
-    public bool CanBeConverted(PlayerControl pc)
+    public static bool CanBeConverted(PlayerControl target, PlayerControl recruiter)
     {
-        if (pc.IsPlayerCovenTeam())
+        if (target.IsPlayerCovenTeam())
         {
-            if (_Player.GetBetrayalAddon(true) is not CustomRoles.Enchanted or CustomRoles.NotAssigned && ConvertedRitCanTargetCoven.GetBool()) return true;
+            if (recruiter.GetBetrayalAddon(true) is not CustomRoles.Enchanted or CustomRoles.NotAssigned && ConvertedRitCanTargetCoven.GetBool()) return true;
             else return false;
         }
-        return pc != null && !pc.IsTransformedNeutralApocalypse();
+        return target != null && !target.IsTransformedNeutralApocalypse();
     }
 }
