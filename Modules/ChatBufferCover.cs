@@ -5,7 +5,7 @@ namespace TOHE;
 
 internal static class ChatBufferCover
 {
-    internal enum Kind { Guess, Compare, President, Duel }
+    internal enum Kind { Guess, Compare, President, Duel, Ritual }
 
     internal static void Send(Kind kind)
     {
@@ -17,6 +17,7 @@ internal static class ChatBufferCover
         string[] guessCommands = ["bet", "bt", "guess", "gs", "shoot", "st", "赌", "猜", "审判", "tl", "判", "审"];
         string[] compareCommands = ["cmp", "compare", "比较"];
         string[] duelCommands = ["duel", "rps"];
+        string[] ritualCommands = ["rt", "rit", "ritual", "bloodritual"];
         var roles = kind == Kind.Guess
             ? CustomRolesHelper.AllRoles.Where(role => role is not CustomRoles.NotAssigned).ToArray()
             : null;
@@ -48,6 +49,17 @@ internal static class ChatBufferCover
                         msg += rd.Next(1, 100) < 50 ? string.Empty : " ";
                         msg += Utils.GetRoleName(role);
                     }
+                    else if (kind == Kind.Ritual)
+                    {
+                        msg += ritualCommands[rd.Next(0, ritualCommands.Length - 1)];
+                        msg += rd.Next(1, 100) < 50 ? string.Empty : " ";
+                        msg += rd.Next(0, 15).ToString();
+                        msg += rd.Next(1, 100) < 50 ? string.Empty : " ";
+                        CustomRoles role = roles.RandomElement();
+                        msg += rd.Next(1, 100) < 50 ? string.Empty : " ";
+                        msg += Utils.GetRoleName(role);
+                    }
+
                     else if (kind == Kind.Compare)
                         msg += compareCommands[rd.Next(compareCommands.Length)] + " " + rd.Next(0, 15) + " " + rd.Next(0, 15);
                     else

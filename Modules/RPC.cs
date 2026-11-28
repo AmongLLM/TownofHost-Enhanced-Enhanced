@@ -8,6 +8,7 @@ using TOHE.Patches;
 using TOHE.Roles.AddOns.Crewmate;
 using TOHE.Roles.AddOns.Impostor;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
 using TOHE.Roles.Impostor;
 using TOHE.Roles.Neutral;
@@ -134,6 +135,7 @@ enum CustomRPC : uint
     SyncCandRData = 202,
     SyncSpeedrunData = 203,
     SyncDeadPassedMeetingList = 204,
+    Necronomicon = 205,
 }
 public enum Sounds
 {
@@ -828,6 +830,9 @@ internal class RPCHandlerPatch
                 for (int i = 0; i < deadCount; i++)
                     Main.DeadPassedMeetingPlayers.Add(reader.ReadByte());
                 MeetingHudStartPatch.RefreshGhostRoleText();
+                break;
+            case CustomRPC.Necronomicon:
+                CovenManager.ReceiveNecroRPC(reader);
                 break;
         }
     }

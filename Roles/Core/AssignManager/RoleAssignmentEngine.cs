@@ -2,7 +2,7 @@ using System;
 
 namespace TOHE.Roles.Core.AssignManager;
 
-public enum AssignmentTeam { None, Impostor, NonKillingNeutral, NeutralKilling, NeutralApocalypse, Crewmate }
+public enum AssignmentTeam { None, Impostor, NonKillingNeutral, NeutralKilling, NeutralApocalypse, Coven, Crewmate }
 
 public sealed record RoleCandidate(CustomRoles Role, AssignmentTeam Team, int Chance, int Count);
 public sealed record RoleAssignmentPlayer(byte PlayerId, CustomRoles? Preset = null, AssignmentTeam Team = AssignmentTeam.None);
@@ -34,7 +34,7 @@ public static class RoleAssignmentEngine
         var assignedCounts = result.Values.GroupBy(role => role).ToDictionary(g => g.Key, g => g.Count());
         var random = new AssignmentRandom(request.Seed, AssignmentStreams.Roles);
         var selected = new List<CustomRoles>();
-        // Numeric order is part of the versioned contract: impostors, NNK, NK, NA, crew.
+        // Numeric order is part of the versioned contract: impostors, NNK, NK, NA, coven, crew.
         foreach (var team in Enum.GetValues<AssignmentTeam>().Where(t => t != AssignmentTeam.None))
         {
             int capacity = available.Count - selected.Count;

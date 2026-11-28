@@ -17,6 +17,7 @@ internal static class RoleAssignmentCatalog
         _ when role.IsNK() => AssignmentTeam.NeutralKilling,
         _ when role.IsNA() => AssignmentTeam.NeutralApocalypse,
         _ when role.IsNonNK() => AssignmentTeam.NonKillingNeutral,
+        _ when role.IsCoven() => AssignmentTeam.Coven,
         _ => AssignmentTeam.Crewmate
     };
 
@@ -68,7 +69,8 @@ internal static class RoleAssignmentCatalog
             [AssignmentTeam.Impostor] = Main.RealOptionsData.GetInt(Int32OptionNames.NumImpostors),
             [AssignmentTeam.NonKillingNeutral] = Count(Options.NonNeutralKillingRolesMinPlayer, Options.NonNeutralKillingRolesMaxPlayer),
             [AssignmentTeam.NeutralKilling] = Count(Options.NeutralKillingRolesMinPlayer, Options.NeutralKillingRolesMaxPlayer),
-            [AssignmentTeam.NeutralApocalypse] = Count(Options.NeutralApocalypseRolesMinPlayer, Options.NeutralApocalypseRolesMaxPlayer)
+            [AssignmentTeam.NeutralApocalypse] = Count(Options.NeutralApocalypseRolesMinPlayer, Options.NeutralApocalypseRolesMaxPlayer),
+            [AssignmentTeam.Coven] = Count(Options.CovenRolesMinPlayer, Options.CovenRolesMaxPlayer)
         };
         return new()
         {

@@ -431,10 +431,10 @@ public enum TabGroup
 {
     SystemSettings,
     ModSettings,
-    ModifierSettings,
     ImpostorRoles,
     CrewmateRoles,
     NeutralRoles,
+    CovenRoles,
     Addons
 }
 public enum OptionFormat

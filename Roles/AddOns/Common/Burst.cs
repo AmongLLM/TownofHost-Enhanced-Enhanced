@@ -9,7 +9,7 @@ public class Burst : IAddon
     public static bool IsEnable = false;
     public AddonTypes Type => AddonTypes.Helpful;
 
-    private static OptionItem BurstKillDelay;
+    public static OptionItem BurstKillDelay;
 
     private static readonly HashSet<byte> BurstBodies = [];
     private static readonly HashSet<byte> playerList = [];
