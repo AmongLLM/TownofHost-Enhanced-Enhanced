@@ -25,7 +25,8 @@ internal static class FactionChat
         new(60925, "/cult", CustomRoles.Cultist),
         new(60926, "/infect", CustomRoles.Infectious),
         new(60927, "/virus", CustomRoles.Virus),
-        new(60928, "/souls", CustomRoles.CursedSoul)
+        new(60928, "/souls", CustomRoles.CursedSoul),
+        new(60929, "/coven", CustomRoles.Coven)
     ];
 
     internal static void SetupOptions()
@@ -64,6 +65,7 @@ internal static class FactionChat
                 case CustomRoles.Contagious: return faction == CustomRoles.Virus;
                 case CustomRoles.Soulless: return faction == CustomRoles.CursedSoul;
                 case CustomRoles.Madmate: return false;
+                case CustomRoles.Enchanted: return faction == CustomRoles.Coven;
                 case CustomRoles.Egoist when addon.IsConverted(): return false;
             }
         }
@@ -75,6 +77,7 @@ internal static class FactionChat
             CustomRoles.Impostor => role.IsImpostor(),
             CustomRoles.Jackal => role is CustomRoles.Jackal or CustomRoles.Sidekick,
             CustomRoles.Apocalypse => role.IsNA(),
+            CustomRoles.Coven => role.IsCoven(),
             _ => role == faction
         };
     }

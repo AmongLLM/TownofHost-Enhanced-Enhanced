@@ -2936,6 +2936,8 @@
   "FactionChat.Virus.Enable": "Enable <color=#2E8B57>Virus</color> Chat",
   "FactionChat.CursedSoul": "<color=#531269>Cursed Soul</color> Chat",
   "FactionChat.CursedSoul.Enable": "Enable <color=#531269>Cursed Soul</color> Chat",
+  "FactionChat.Coven": "<color=#ac42f2>Coven</color> Chat",
+  "FactionChat.Coven.Enable": "Enable <color=#ac42f2>Coven</color> Chat",
   "FactionChat.Usage": "{0} [message]",
   "FactionChat.Unavailable": "You cannot send to this channel right now.",
   "MessageFromTheHost": "HOST MESSAGE",
