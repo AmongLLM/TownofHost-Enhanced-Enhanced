@@ -125,7 +125,7 @@
   "ImpCanGuessImp": "<color=#ff1919>Impostors</color> Can Guess <color=#ff1919>Impostor</color> Roles",
   "ApocCanGuessApoc": "<color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> Can Guess <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> Roles",
   "CovenCanGuessCoven": "<color=#ac42f2>Coven</color> Can Guess <color=#ac42f2>Coven</color> Roles",
-  "GuessImmune": "Sorry, but target is immune to being guessed!",
+  "GuessImmune": "Sorry, but that role is immune to being guessed!",
 
 
   "GM": "Game Master",
@@ -386,7 +386,6 @@
   "Sacrifist": "Sacrifist",
   "MoonDancer": "Moon Dancer",
   "Harvester": "Harvester",
-  "Dreamwaver": "Dreamwaver",
   "Warden": "Warden",
   "Minion": "Minion",
   "Ghastly": "Ghastly",
@@ -439,6 +438,7 @@
   "EvilSpirit": "Evil Spirit",
   "Recruit": "Recruit",
   "Admired": "Admired",
+  "Enchanted": "Enchanted",
   "Glow": "Glow",
   "Radar": "Radar",
   "Diseased": "Diseased",
@@ -1723,6 +1723,7 @@
   "NeutralApocalypseRolesMinPlayer": "<color=#00a5ff>Minimum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color>",
   "NeutralApocalypseRolesMaxPlayer": "<color=#00a5ff>Maximum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color>",
   "TNACanBeGuessed": "<color=#2B0804>Transformed</color> <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> Roles can be guessed",
+  "CanKillTNA": "Can kill <color=#2B0804>Transformed</color> <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> Roles",
   "ApocCanSeeEachOthersAddOns": "<color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> can see each other's Add-ons",
   "ImpsCanSeeEachOthersRoles": "<color=#ff1919>Impostors</color> know the roles of other <color=#ff1919>Impostors</color>",
   "ImpsCanSeeEachOthersAddOns": "<color=#ff1919>Impostors</color> can see each other's Add-ons",
@@ -2284,6 +2285,7 @@
   "ConjurerRadius": "Blast Radius",
   "ConjurerNecroRadius": "Necronomicon Blast Radius",
   "ConjurerCovenDies": "<color=#ac42f2>Coven</color> can die in blast",
+  "ConjurerResetTarget": "Reset Target After Meeting",
   "ConjurerMark": "Location marked",
   "ConjurerMeteor": "Meteor summoned",
   "ConjurerNecroMark": "Player marked",
@@ -2347,6 +2349,7 @@
 
   "PotionMasterMaxReveals": "Maximum Reveals",
   "PotionMasterMaxBarriers": "Maximum Barriers",
+  "PotionMasterCovenCanSeeReveals": "<#ac42f2>Coven</color> can see Reveals",
   "PotionMasterNoPotions": "You're out of {0} Potions!",
   "PotionMasterPotionSwitch": "Potion switched to: {0}",
   "PotionMasterPotionCurrent": "Current Potion: ",

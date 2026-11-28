@@ -158,7 +158,7 @@ internal class Conjurer : CovenManager
 
         if (conjState is ConjState.NormalMark or ConjState.NecroMark)
         {
-            hud.AbilityButton.OverrideText(GetString("MarkButtonText"));
+            hud.AbilityButton.OverrideText(GetString("NinjaMarkButtonText"));
         }
         else if (conjState is ConjState.NormalBomb or ConjState.NecroBomb)
         {

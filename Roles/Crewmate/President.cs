@@ -137,7 +137,7 @@ internal class President : RoleBase
                 if (!CovenSeePresident.GetBool() && tar.GetCustomRole().IsCoven()) continue;
                 Utils.SendMessage(string.Format(GetString("PresidentRevealed"), pc.GetRealName()), tar.PlayerId, Utils.ColorString(Utils.GetRoleColor(CustomRoles.President), GetString("PresidentRevealTitle")));
             }
-            if (Main.PlayerStates[pc.PlayerId].IsNecromancer) Utils.SendMessage(GetString("NecroPresidentReveal"), pc.PlayerId, Utils.ColorString(Utils.GetRoleColor(CustomRoles.Necromancer), GetString("PresidentRevealTitle")));
+            if (Main.PlayerStates[pc.PlayerId].IsNecromancer) Utils.SendMessage(GetString("NecromancerPresidentReveal"), pc.PlayerId, Utils.ColorString(Utils.GetRoleColor(CustomRoles.Necromancer), GetString("PresidentRevealTitle")));
             SendRPC(pc.PlayerId, isEnd: false);
         }
         return true;
