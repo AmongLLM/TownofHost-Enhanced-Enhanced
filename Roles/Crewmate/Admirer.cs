@@ -98,7 +98,7 @@ internal class Admirer : RoleBase
             AdmiredList.Add(killer.PlayerId, []);
 
         if (AbilityLimit < 1) return false;
-        var addon = killer.GetBetrayalAddon();
+        var addon = killer.GetBetrayalAddon(true);
         if (CanBeAdmired(target, killer))
         {
             if (KnowTargetRole.GetBool())

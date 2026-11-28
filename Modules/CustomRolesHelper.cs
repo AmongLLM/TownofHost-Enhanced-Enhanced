@@ -410,6 +410,8 @@ public static class CustomRolesHelper
         {
             //if (addon is CustomRoles.Narc) return CustomRoles.Admired;
             if (addon is CustomRoles.NotAssigned)
+            {
+                if (Main.PlayerStates[pc.PlayerId].IsNecromancer) return CustomRoles.Enchanted;
                 return pc.GetCustomRole() switch //default addon for recruiting roles
                 {
                     CustomRoles.Admirer => CustomRoles.Admired,
@@ -422,6 +424,7 @@ public static class CustomRolesHelper
                     CustomRoles.Ritualist => CustomRoles.Enchanted,
                     _ => addon
                 };
+            }
         }
 
         return addon;
