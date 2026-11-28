@@ -466,7 +466,7 @@ public static class GuessManager
         hudManager.SetHudActive(false);
         _ = new LateTask(() => hudManager.SetHudActive(false), 0.3f, "SetHudActive in ClientGuess", shoudLog: false);
     }
-    private static string GetCandidateError(PlayerControl pc, PlayerControl target, CustomRoles role)
+    public static string GetCandidateError(PlayerControl pc, PlayerControl target, CustomRoles role)
     {
         var error = pc.GetRoleClass().GetGuessRoleError(pc, target, role)
             ?? target.GetRoleClass().GetGuessedRoleError(pc, target, role);

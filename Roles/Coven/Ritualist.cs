@@ -3,6 +3,8 @@ using Hazel;
 using System;
 using System.Text.RegularExpressions;
 using TOHE.Modules.ChatManager;
+using TOHE.Roles.AddOns.Common;
+using TOHE.Roles.Core;
 using TOHE.Roles.Crewmate;
 using UnityEngine;
 using static TOHE.Options;
@@ -25,6 +27,7 @@ internal class Ritualist : CovenManager
     public static OptionItem EnchantedKnowsCoven;
     public static OptionItem EnchantedKnowsEnchanted;
     public static OptionItem ConvertedRitCanTargetCoven;
+    public static OptionItem TNACanBeRitualed;
 
     private static readonly Dictionary<byte, int> RitualLimit = [];
     private static readonly Dictionary<byte, List<byte>> EnchantedPlayers = [];
@@ -39,6 +42,7 @@ internal class Ritualist : CovenManager
         EnchantedKnowsCoven = BooleanOptionItem.Create(Id + 12, "RitualistEnchantedKnowsCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         EnchantedKnowsEnchanted = BooleanOptionItem.Create(Id + 13, "RitualistEnchantedKnowsEnchanted", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         ConvertedRitCanTargetCoven = BooleanOptionItem.Create(Id + 14, "RitualistConvertedRitCanTargetCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
+        TNACanBeRitualed = BooleanOptionItem.Create(Id + 15, "TNACanBeGuessed", false, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
     }
     public override void Init()
     {
@@ -106,29 +110,46 @@ internal class Ritualist : CovenManager
                 ChatManager.SendPreviousMessagesToAll();
             }
             */
+
+            byte targetId;
+            CustomRoles[] candidates;
+            string error;
+            if (!MsgToPlayerAndRole(msg, out targetId, out candidates, out error))
+            {
+                pc.ShowInfoMessage(isUI, error);
+                return true;
+            }
+            var target = Utils.GetPlayerById(targetId);
+            if (target == null || target.Data == null || target.Data.Disconnected || !target.IsAlive())
+            {
+                pc.ShowInfoMessage(isUI, GetString("GuessNull"));
+                return true;
+            }
+            if (candidates.Length == 0)
+            {
+                pc.ShowInfoMessage(isUI, error);
+                return true;
+            }
+            var selected = GuessCandidateSelector.Select(candidates,
+                candidate => GetCandidateError(pc, target, candidate) == null, candidate => target.Is(candidate));
+            if (!selected.HasValue)
+            {
+                pc.ShowInfoMessage(isUI, GetString(GetCandidateError(pc, target, candidates[0])));
+                return true;
+            }
             if (TryHideMsg.GetBool())
             {
                 ChatBufferCover.Send(ChatBufferCover.Kind.Ritual);
             }
             else if (!HostOnlyChatCommand.IsActive && pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
             else if (pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
+            var role = selected.Value;
             if (RitualLimit[pc.PlayerId] <= 0)
             {
                 pc.ShowInfoMessage(isUI, GetString("RitualistRitualMax"));
                 return true;
             }
-
-            if (!MsgToPlayerAndRole(msg, out byte targetId, out CustomRoles role, out string error))
-            {
-                pc.ShowInfoMessage(isUI, error);
-                return true;
-            }
-            var target = GetPlayerById(targetId);
-            if (role.IsAdditionRole())
-            {
-                pc.ShowInfoMessage(isUI, GetString("RitualistGuessAddon"));
-                return true;
-            }
+            
             if (!target.Is(role))
             {
                 RPC.PlaySoundRPC(pc.PlayerId, Sounds.SabotageSound);
@@ -148,12 +169,31 @@ internal class Ritualist : CovenManager
 
             EnchantedPlayers[pc.PlayerId].Add(target.PlayerId);
             RPC.PlaySoundRPC(target.PlayerId, Sounds.TaskUpdateSound);
-            SendMessage(string.Format(GetString("RitualistConvertNotif"), CustomRoles.Ritualist.ToColoredString()), target.PlayerId);
+            SendMessage(string.Format(GetString("RitualistConvertNotif"), CustomRoles.Ritualist.ToColoredString()), sendTo: target.PlayerId, title: CustomRoles.Ritualist.ToColoredString().ToUpper());
             RPC.PlaySoundRPC(pc.PlayerId, Sounds.TaskComplete);
-            SendMessage(string.Format(GetString("RitualistRitualSuccess"), target.GetRealName()), pc.PlayerId);
+            SendMessage(string.Format(GetString("RitualistRitualSuccess"), $"<b>{target.GetRealName()}</b>"), pc.PlayerId, title: CustomRoles.Ritualist.ToColoredString().ToUpper());
             return true;
         }
         return false;
+    }
+    public static string GetCandidateError(PlayerControl pc, PlayerControl target, CustomRoles role)
+    {
+        var error = pc.GetRoleClass().GetGuessRoleError(pc, target, role)
+            ?? target.GetRoleClass().GetGuessedRoleError(pc, target, role);
+        if (error != null) return error;
+        if (Jailer.IsTarget(pc.PlayerId) && role != CustomRoles.Jailer) return "JailedCanOnlyGuessJailer";
+    
+        if (role.IsAdditionRole())
+        {
+            return "RitualistGuessAddon";
+        }
+
+        if (role == CustomRoles.GM || target.Is(CustomRoles.GM))
+        {
+            return "GuessGM";
+        }
+
+        return null;
     }
     /*
     private static void TryHideMsgForRitual()
@@ -227,7 +267,7 @@ internal class Ritualist : CovenManager
             }
         }
     }
-    private static bool MsgToPlayerAndRole(string msg, out byte id, out CustomRoles role, out string error)
+    private static bool MsgToPlayerAndRole(string msg, out byte id, out CustomRoles[] roles, out string error)
     {
         if (msg.StartsWith("/")) msg = msg.Replace("/", string.Empty);
 
@@ -247,7 +287,7 @@ internal class Ritualist : CovenManager
         {
             id = byte.MaxValue;
             error = GetString("RitualistCommandHelp");
-            role = new();
+            roles = [];
             return false;
         }
 
@@ -255,7 +295,7 @@ internal class Ritualist : CovenManager
         if (target == null || target.Data.IsDead)
         {
             error = GetString("GuessNull");
-            role = new();
+            roles = [];
             return false;
         }
 
@@ -266,9 +306,11 @@ internal class Ritualist : CovenManager
             return false;
         }
         */
-        role = RoleNameResolver.Resolve(msg).First();
-        error = string.Empty;
-        return true;
+        roles = [];
+        error = GetString("GuessHelp");
+        if (!RoleNameIndex.TrySplitGuess(msg, out id, out var roleName)) return false;
+        roles = RoleNameResolver.Resolve(roleName);
+        return roles.Length != 0;
     }
     public static bool CheckCommond(ref string msg, string command, bool exact = true)
     {
@@ -292,11 +334,13 @@ internal class Ritualist : CovenManager
     }
     public static bool CanBeConverted(PlayerControl target, PlayerControl recruiter)
     {
+        if (target == null) return false;
         if (target.IsPlayerCovenTeam())
         {
             if (recruiter.GetBetrayalAddon(true) is not CustomRoles.Enchanted or CustomRoles.NotAssigned && ConvertedRitCanTargetCoven.GetBool()) return true;
             else return false;
         }
-        return target != null && !target.IsTransformedNeutralApocalypse();
+        if (target.IsTransformedNeutralApocalypse() && !TNACanBeRitualed.GetBool()) return false;
+        return true;
     }
 }
