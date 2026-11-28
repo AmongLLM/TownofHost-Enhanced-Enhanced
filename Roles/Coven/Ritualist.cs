@@ -24,6 +24,7 @@ internal class Ritualist : CovenManager
     public static OptionItem TryHideMsg;
     public static OptionItem EnchantedKnowsCoven;
     public static OptionItem EnchantedKnowsEnchanted;
+    public static OptionItem ConvertedRitCanTargetCoven;
 
     private static readonly Dictionary<byte, int> RitualLimit = [];
     private static readonly Dictionary<byte, List<byte>> EnchantedPlayers = [];
@@ -37,7 +38,7 @@ internal class Ritualist : CovenManager
             .SetColor(Color.green);
         EnchantedKnowsCoven = BooleanOptionItem.Create(Id + 12, "RitualistEnchantedKnowsCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         EnchantedKnowsEnchanted = BooleanOptionItem.Create(Id + 13, "RitualistEnchantedKnowsEnchanted", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
-
+        ConvertedRitCanTargetCoven = BooleanOptionItem.Create(Id + 14, "RitualistConvertedRitCanTargetCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
     }
     public override void Init()
     {
@@ -289,8 +290,13 @@ internal class Ritualist : CovenManager
         }
         return false;
     }
-    public static bool CanBeConverted(PlayerControl pc)
+    public bool CanBeConverted(PlayerControl pc)
     {
-        return pc != null && (!pc.GetCustomRole().IsCovenTeam() && !pc.IsTransformedNeutralApocalypse());
+        if (pc.IsPlayerCovenTeam())
+        {
+            if (_Player.GetBetrayalAddon(true) is not CustomRoles.Enchanted or CustomRoles.NotAssigned && ConvertedRitCanTargetCoven.GetBool()) return true;
+            else return false;
+        }
+        return pc != null && !pc.IsTransformedNeutralApocalypse();
     }
 }

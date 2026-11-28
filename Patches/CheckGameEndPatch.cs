@@ -435,7 +435,7 @@ class GameEndCheckerForNormal
                             WinnerIds.Add(pc.PlayerId);
                     }
                 }
-                if (Main.AllAlivePlayerControls.All(p => p.IsPlayerCoven() || p.Is(CustomRoles.Enchanted)))
+                if (Main.AllAlivePlayerControls.All(p => p.IsPlayerCoven() || p.IsNecromancerState() || p.Is(CustomRoles.Enchanted)))
                 {
                     foreach (var pc in Main.AllPlayerControls.Where(x => x.IsPlayerCoven() || x.Is(CustomRoles.Enchanted) || Main.PlayerStates[x.PlayerId].IsNecromancer))
                     {
