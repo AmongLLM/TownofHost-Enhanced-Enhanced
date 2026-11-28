@@ -1385,6 +1385,9 @@ class FixedUpdateInNormalGamePatch
 
                 Suffix.Append(Radar.GetPlayerArrow(seer, target, isForMeeting: false));
 
+                Suffix.Append(Necromancer.NecromancerReminder(seer, target, isForMeeting: false));
+                Suffix.Append(CopyCat.CopycatReminder(seer, target, isForMeeting: false));
+
                 if (seerRole.IsImpostor() && target.GetPlayerTaskState().IsTaskFinished)
                 {
                     if (target.Is(CustomRoles.Snitch) && target.Is(CustomRoles.Madmate))
