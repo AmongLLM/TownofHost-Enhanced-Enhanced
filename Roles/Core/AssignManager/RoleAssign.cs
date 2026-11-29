@@ -22,13 +22,37 @@ public static class RoleAssign
                     ? CustomRoles.GM : CustomRoles.Runner);
         else
         {
-            RoundAssignment.RoleInput = RoleAssignmentCatalog.Capture(seed, players);
-            RoleResult = RoleAssignmentEngine.Assign(RoundAssignment.RoleInput);
+            bool useVariableImpostors = Options.CurrentGameMode == CustomGameMode.Standard && Options.UseVariableImp.GetBool();
+            var request = RoleAssignmentCatalog.Capture(seed, players, useVariableImpostors);
+            var roles = RoleAssignmentEngine.Assign(request);
+            if (useVariableImpostors && request.Quotas[AssignmentTeam.Impostor] == 0 && !Options.NoGameEnd.GetBool()
+                && request.Players.Any(player => !player.Preset.HasValue) && WouldEndWithoutImpostors(roles.Values))
+            {
+                request.Quotas[AssignmentTeam.Impostor] = 1;
+                roles = RoleAssignmentEngine.Assign(request);
+            }
+            RoundAssignment.RoleInput = request;
+            RoleResult = roles;
         }
         // Consume presets only after a complete, successful allocation.
         SetRoles.Clear();
         foreach (var (id, role) in RoleResult)
             Logger.Info($"PlayerId={id} => {role}", "RoleAssign");
+    }
+
+    private static bool WouldEndWithoutImpostors(ICollection<CustomRoles> roles)
+    {
+        // Preview the standard living-player check before roles and add-ons are applied.
+        if (roles.Contains(CustomRoles.Sunnyboy) && roles.Count(role => role != CustomRoles.GM) > 1) return false;
+
+        var factions = roles.Select(role => role.GetCountTypes()).ToLookup(type => type);
+        if (factions.Contains(CountTypes.Impostor)) return false;
+
+        var neutralFactions = factions.Where(faction => faction.Key is not (CountTypes.Crew or CountTypes.None or CountTypes.OutOfGame))
+            .ToArray();
+        return neutralFactions.Length == 0
+            || (neutralFactions.Length == 1 && neutralFactions[0].Key.GetNeutralWinningRole().HasValue
+                && neutralFactions[0].Count() >= factions[CountTypes.Crew].Count());
     }
 
     public static int AddScientistNum;
