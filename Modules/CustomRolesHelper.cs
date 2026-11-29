@@ -752,6 +752,9 @@ public static class CustomRolesHelper
 
         };
     public static CustomRoles GetNeutralCustomRoleFromCountType(this CountTypes type) //only to be used for NKs
+        => type.GetNeutralWinningRole() ?? throw new NotImplementedException();
+
+    internal static CustomRoles? GetNeutralWinningRole(this CountTypes type)
         => type switch
         {
             CountTypes.OutOfGame => CustomRoles.GM,
@@ -781,7 +784,7 @@ public static class CustomRolesHelper
             CountTypes.Spiritcaller => CustomRoles.Spiritcaller,
             CountTypes.Arsonist => CustomRoles.Arsonist,
             CountTypes.RuthlessRomantic => CustomRoles.RuthlessRomantic,
-            _ => throw new NotImplementedException()
+            _ => null
         };
     public static bool HasSubRole(this PlayerControl pc) => Main.PlayerStates[pc.PlayerId].SubRoles.Any();
 }

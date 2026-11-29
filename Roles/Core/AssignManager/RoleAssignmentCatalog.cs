@@ -21,7 +21,7 @@ internal static class RoleAssignmentCatalog
         _ => AssignmentTeam.Crewmate
     };
 
-    internal static RoleAssignmentRequest Capture(int seed, PlayerControl[] players)
+    internal static RoleAssignmentRequest Capture(int seed, PlayerControl[] players, bool useVariableImpostors)
     {
         if (BanManager.CheckEACList(PlayerControl.LocalPlayer.FriendCode, PlayerControl.LocalPlayer.GetClient().GetHashedPuid()))
             Main.EnableGM.Value = true;
@@ -58,19 +58,21 @@ internal static class RoleAssignmentCatalog
             candidates.Add(new(resolved, TeamOf(resolved), chance, role.GetCount()));
         }
 
-        var random = new AssignmentRandom(seed, AssignmentStreams.NeutralCounts);
-        int Count(OptionItem min, OptionItem max)
+        static int Count(OptionItem min, OptionItem max, AssignmentRandom random)
         {
             int lower = Math.Max(0, min.GetInt()), upper = Math.Max(0, max.GetInt());
             return upper < lower ? 0 : lower + random.Next(upper - lower + 1);
         }
+        var neutralRandom = new AssignmentRandom(seed, AssignmentStreams.NeutralCounts);
         var quotas = new Dictionary<AssignmentTeam, int>
         {
-            [AssignmentTeam.Impostor] = Main.RealOptionsData.GetInt(Int32OptionNames.NumImpostors),
-            [AssignmentTeam.NonKillingNeutral] = Count(Options.NonNeutralKillingRolesMinPlayer, Options.NonNeutralKillingRolesMaxPlayer),
-            [AssignmentTeam.NeutralKilling] = Count(Options.NeutralKillingRolesMinPlayer, Options.NeutralKillingRolesMaxPlayer),
-            [AssignmentTeam.NeutralApocalypse] = Count(Options.NeutralApocalypseRolesMinPlayer, Options.NeutralApocalypseRolesMaxPlayer),
-            [AssignmentTeam.Coven] = Count(Options.CovenRolesMinPlayer, Options.CovenRolesMaxPlayer)
+            [AssignmentTeam.Impostor] = useVariableImpostors
+                ? Count(Options.ImpRolesMinPlayer, Options.ImpRolesMaxPlayer, new AssignmentRandom(seed, AssignmentStreams.ImpostorCounts))
+                : Main.RealOptionsData.GetInt(Int32OptionNames.NumImpostors),
+            [AssignmentTeam.NonKillingNeutral] = Count(Options.NonNeutralKillingRolesMinPlayer, Options.NonNeutralKillingRolesMaxPlayer, neutralRandom),
+            [AssignmentTeam.NeutralKilling] = Count(Options.NeutralKillingRolesMinPlayer, Options.NeutralKillingRolesMaxPlayer, neutralRandom),
+            [AssignmentTeam.NeutralApocalypse] = Count(Options.NeutralApocalypseRolesMinPlayer, Options.NeutralApocalypseRolesMaxPlayer, neutralRandom),
+            [AssignmentTeam.Coven] = Count(Options.CovenRolesMinPlayer, Options.CovenRolesMaxPlayer, neutralRandom)
         };
         return new()
         {
