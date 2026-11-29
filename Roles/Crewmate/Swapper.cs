@@ -258,16 +258,26 @@ internal class Swapper : RoleBase
         if (tid1 == 253 || tid2 == 253 || tid1 == tid2) return;
 
         var target1 = GetPlayerById(tid1);
-        if (target1.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target1.PlayerId].Count > 0)
+        if (target1 != null && target1.Is(CustomRoles.VoodooMaster))
         {
-            target1 = GetPlayerById(VoodooMaster.Dolls[target1.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
-            SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target1.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
+            var voodooMaster = target1;
+            var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+            if (doll != null)
+            {
+                target1 = doll;
+                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+            }
         }
         var target2 = GetPlayerById(tid2);
-        if (target2.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target2.PlayerId].Count > 0)
+        if (target2 != null && target2.Is(CustomRoles.VoodooMaster))
         {
-            target2 = GetPlayerById(VoodooMaster.Dolls[target2.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
-            SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target2.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
+            var voodooMaster = target2;
+            var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+            if (doll != null)
+            {
+                target2 = doll;
+                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+            }
         }
 
         if (target1 == null || target2 == null || !target1.IsAlive() || !target2.IsAlive()) return;

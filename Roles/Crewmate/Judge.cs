@@ -141,10 +141,15 @@ internal class Judge : RoleBase
                 {
                     pc.ShowInfoMessage(isUI, GetString("JudgeTrialMaxGameMsg"));
                 }
-                if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
+                if (target.Is(CustomRoles.VoodooMaster))
                 {
-                    target = GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                    SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target.GetRealName()), target.PlayerId);
+                    var voodooMaster = target;
+                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                    if (doll != null)
+                    {
+                        target = doll;
+                        SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    }
                 }
                 if (Jailer.IsTarget(target.PlayerId))
                 {

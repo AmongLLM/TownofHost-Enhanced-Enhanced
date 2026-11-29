@@ -142,11 +142,17 @@ internal class FortuneTeller : RoleBase, IMeetingTargetAbility
 
         if ((player.AllTasksCompleted() || AccurateCheckMode.GetBool()) && ShowSpecificRole.GetBool())
         {
-            if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
+            if (target.Is(CustomRoles.VoodooMaster))
             {
-                var realTarget = GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), realTarget.GetRealName()), target.PlayerId);
-                msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(realTarget.GetCustomRole().ToString()));
+                var voodooMaster = target;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), voodooMaster.GetRealName(), GetString(doll.GetCustomRole().ToString()));
+                }
+                else
+                    msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(target.GetCustomRole().ToString()));
             }
             else if (Illusionist.IsCovIllusioned(target.PlayerId))
             {
@@ -161,12 +167,17 @@ internal class FortuneTeller : RoleBase, IMeetingTargetAbility
         }
         else if (RandomActiveRoles.GetBool())
         {
-            bool targetIsVM = false;
-            if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
+            var targetName = target.GetRealName();
+            if (target.Is(CustomRoles.VoodooMaster))
             {
-                target = GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
-                targetIsVM = true;
+                var voodooMaster = target;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target = doll;
+                    SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                }
+                targetName = voodooMaster.GetRealName();
             }
             targetList.Add(target.PlayerId);
             var targetRole = target.GetCustomRole();
@@ -188,8 +199,6 @@ internal class FortuneTeller : RoleBase, IMeetingTargetAbility
                 (roleList[j], roleList[i]) = (roleList[i], roleList[j]);
             }
             var text = GetTargetRoleList([.. roleList]);
-            var targetName = target.GetRealName();
-            if (targetIsVM) targetName = Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().GetRealName();
             msg = string.Format(GetString("FortuneTellerCheck.Result"), targetName, text);
         }
         else

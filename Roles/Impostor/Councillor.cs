@@ -118,10 +118,15 @@ internal class Councillor : RoleBase
                     pc.ShowInfoMessage(isUI, GetString("CouncillorMurderMaxGame"));
                     return true;
                 }
-                if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
+                if (target.Is(CustomRoles.VoodooMaster))
                 {
-                    target = Utils.GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => Utils.GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                    Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
+                    var voodooMaster = target;
+                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                    if (doll != null)
+                    {
+                        target = doll;
+                        Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    }
                 }
 
                 if (Jailer.IsTarget(target.PlayerId))

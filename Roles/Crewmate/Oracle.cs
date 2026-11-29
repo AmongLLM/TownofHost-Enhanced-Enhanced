@@ -111,15 +111,18 @@ internal class Oracle : RoleBase, IMeetingTargetAbility
             string msg;
 
             {
-                bool targetIsVM = false;
-                if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
-                {
-                    target = Utils.GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => Utils.GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                    Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
-                    targetIsVM = true;
-                }
                 var targetName = target.GetRealName();
-                if (targetIsVM) targetName = Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().GetRealName();
+                if (target.Is(CustomRoles.VoodooMaster))
+                {
+                    var voodooMaster = target;
+                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                    if (doll != null)
+                    {
+                        target = doll;
+                        Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                        targetName = voodooMaster.GetRealName();
+                    }
+                }
                 string text = "Crewmate";
                 if (ChangeRecruitTeam.GetBool())
                 {

@@ -236,13 +236,19 @@ public static class GuessManager
 
             if (target != null)
             {
-                if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
+                if (target.Is(CustomRoles.VoodooMaster))
                 {
-                    target = Utils.GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => Utils.GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                    _ = new LateTask(() =>
+                    var voodooMaster = target;
+                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                    if (doll != null)
                     {
-                        Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
-                    }, 2f, "Voodoo Master Notify");
+                        target = doll;
+                        var targetName = target.GetRealName();
+                        _ = new LateTask(() =>
+                        {
+                            Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), targetName), voodooMaster.PlayerId);
+                        }, 2f, "Voodoo Master Notify");
+                    }
                 }
                 GuessMaster.OnGuess(role);
                 bool guesserSuicide = false;

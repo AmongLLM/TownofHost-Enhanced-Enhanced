@@ -168,27 +168,33 @@ internal class Inspector : RoleBase
             }
             var target1 = GetPlayerById(targetId1);
             // Voodoo Master Check 1
-            bool target1IsVM = false;
-            if (target1.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target1.PlayerId].Count > 0)
+            var target1Name = target1?.GetRealName() ?? string.Empty;
+            if (target1 != null && target1.Is(CustomRoles.VoodooMaster))
             {
-                target1 = Utils.GetPlayerById(VoodooMaster.Dolls[target1.PlayerId].Where(x => Utils.GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target1.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
-                target1IsVM = true;
+                var voodooMaster = target1;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target1 = doll;
+                    Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    target1Name = voodooMaster.GetRealName();
+                }
             }
-            var target1Name = target1.GetRealName();
-            if (target1IsVM) target1Name = Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().GetRealName();
 
             var target2 = GetPlayerById(targetId2);
             // Voodoo Master Check 2
-            bool target2IsVM = false;
-            if (target2.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target1.PlayerId].Count > 0)
+            var target2Name = target2?.GetRealName() ?? string.Empty;
+            if (target2 != null && target2.Is(CustomRoles.VoodooMaster))
             {
-                target2 = Utils.GetPlayerById(VoodooMaster.Dolls[target2.PlayerId].Where(x => Utils.GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target2.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
-                target2IsVM = true;
+                var voodooMaster = target2;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target2 = doll;
+                    Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    target2Name = voodooMaster.GetRealName();
+                }
             }
-            var target2Name = target2.GetRealName();
-            if (target2IsVM) target2Name = Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().GetRealName();
             if (target1 != null && target2 != null)
             {
                 Logger.Info($"{pc.GetNameWithRole()} checked {target1.GetNameWithRole()} and {target2.GetNameWithRole()}", "Inspector");

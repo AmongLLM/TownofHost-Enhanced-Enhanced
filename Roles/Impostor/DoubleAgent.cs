@@ -133,10 +133,15 @@ internal class DoubleAgent : RoleBase
             if (target.Is(Custom_Team.Impostor)) return false;
             if (voter == target) return false;
 
-            if (target.Is(CustomRoles.VoodooMaster) && VoodooMaster.Dolls[target.PlayerId].Count > 0)
+            if (target.Is(CustomRoles.VoodooMaster))
             {
-                target = GetPlayerById(VoodooMaster.Dolls[target.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
-                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), target.GetRealName()), Utils.GetPlayerListByRole(CustomRoles.VoodooMaster).First().PlayerId);
+                var voodooMaster = target;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target = doll;
+                    SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                }
             }
 
             CurrentBombedTime = -1;

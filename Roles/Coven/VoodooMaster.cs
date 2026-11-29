@@ -20,7 +20,9 @@ internal class VoodooMaster : CovenManager
     private static OptionItem CanDollCoven;
     private static OptionItem NecroAbilityCanKillCov;
 
-    public static readonly Dictionary<byte, List<byte>> Dolls = [];
+    private static readonly Dictionary<byte, List<byte>> Dolls = [];
+    private static readonly Dictionary<byte, HashSet<byte>> ReportingBlocks = [];
+    private static readonly Dictionary<byte, bool> PreviousCanReport = [];
 
     public override void SetupCustomOption()
     {
@@ -35,29 +37,37 @@ internal class VoodooMaster : CovenManager
     public override void Init()
     {
         Dolls.Clear();
+        ReportingBlocks.Clear();
+        PreviousCanReport.Clear();
     }
     public override void Add(byte PlayerId)
     {
         Dolls[PlayerId] = [];
+        ReportingBlocks[PlayerId] = [];
         AbilityLimit = VoodoosPerRound.GetInt();
         GetPlayerById(PlayerId)?.AddDoubleTrigger();
     }
 
-    private void SendRPC(PlayerControl player, PlayerControl target)
+    private void SendRPC(byte action, byte targetId)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
         writer.WriteNetObject(_Player);
-        writer.Write(player.PlayerId);
-        writer.Write(target.PlayerId);
+        writer.Write(action);
+        writer.Write(targetId);
         CustomRpcTransport.Finish(writer);
 
     }
-    public override void ReceiveRPC(MessageReader reader, PlayerControl NaN)
+    public override void ReceiveRPC(MessageReader reader, PlayerControl player)
     {
-        byte VMId = reader.ReadByte();
-        byte DollId = reader.ReadByte();
+        byte action = reader.ReadByte();
+        byte targetId = reader.ReadByte();
 
-        Dolls[VMId].Add(DollId);
+        switch (action)
+        {
+            case 0: Dolls[player.PlayerId].Add(targetId); break;
+            case 1: Dolls[player.PlayerId].Remove(targetId); break;
+            case 2: Dolls[player.PlayerId].Clear(); break;
+        }
     }
     public override bool CanUseKillButton(PlayerControl pc) => true;
     public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = VoodooCooldown.GetFloat();
@@ -75,6 +85,13 @@ internal class VoodooMaster : CovenManager
         return string.Empty;
     }
     public static bool IsDoll(byte pc, byte target) => Dolls.TryGetValue(pc, out var dollList) && dollList.Contains(target);
+    internal static PlayerControl GetRandomLiveDoll(PlayerControl master)
+    {
+        if (master == null || !Dolls.TryGetValue(master.PlayerId, out var dolls)) return null;
+        return dolls.Select(id => GetPlayerById(id))
+            .Where(player => player != null && player.Data != null && !player.Data.Disconnected && !player.IsDisconnected() && player.IsAlive())
+            .ToList().RandomElement();
+    }
 
     public override bool ForcedCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
@@ -104,13 +121,18 @@ internal class VoodooMaster : CovenManager
         {
             Dolls[killer.PlayerId].Add(target.PlayerId);
             AbilityLimit--;
-            SendRPC(killer, target);
+            SendRPC(0, target.PlayerId);
 
             killer.RpcGuardAndKill(target);
             killer.Notify(string.Format(GetString("VoodooMasterDolledSomeone"), target.GetRealName()));
             killer.ResetKillCooldown();
             killer.SetKillCooldown();
-            if (HasNecronomicon(killer)) ReportDeadBodyPatch.CanReport[target.PlayerId] = false;
+            if (HasNecronomicon(killer))
+            {
+                PreviousCanReport.TryAdd(target.PlayerId, ReportDeadBodyPatch.CanReport[target.PlayerId]);
+                ReportingBlocks[killer.PlayerId].Add(target.PlayerId);
+                ReportDeadBodyPatch.CanReport[target.PlayerId] = false;
+            }
         }
         else if (target.GetCustomRole().IsCovenTeam() && CanDollCoven.GetBool()) killer.Notify(GetString("VoodooMasterNoDollCoven"));
         else killer.Notify(GetString("VoodooMasterNoDollsLeft"));
@@ -120,8 +142,13 @@ internal class VoodooMaster : CovenManager
         if (Dolls[_Player.PlayerId].Count < 1) return true;
         if (killer.GetCustomRole().IsCovenTeam()) return true;
 
-        PlayerControl ChoosenTarget = GetPlayerById(Dolls[target.PlayerId].Where(x => GetPlayerById(x).IsAlive()).ToList().RandomElement());
+        PlayerControl ChoosenTarget = GetRandomLiveDoll(target);
+        if (ChoosenTarget == null) return true;
 
+        RemoveDoll(target.PlayerId, ChoosenTarget.PlayerId);
+        SendRPC(1, ChoosenTarget.PlayerId);
+        // The original attack already passed the interval check; this is its redirected target.
+        CheckMurderPatch.LastKillAttemptTime.Remove(killer.PlayerId);
         if (killer.CheckForInvalidMurdering(ChoosenTarget) && killer.RpcCheckAndMurder(ChoosenTarget, check: true) && !ChoosenTarget.IsTransformedNeutralApocalypse())
         {
             killer.RpcMurderPlayer(ChoosenTarget);
@@ -131,14 +158,27 @@ internal class VoodooMaster : CovenManager
         {
             _Player.Notify(GetString("Shaman_KillerCannotMurderChosenTarget"), time: 10f);
         }
-        Dolls[_Player.PlayerId].Remove(ChoosenTarget.PlayerId);
         return false;
     }
+    private static void RemoveDoll(byte masterId, byte targetId)
+    {
+        if (!Dolls[masterId].Remove(targetId)) return;
+        if (ReportingBlocks[masterId].Remove(targetId) &&
+            !ReportingBlocks.Values.Any(blocked => blocked.Contains(targetId)) &&
+            PreviousCanReport.Remove(targetId, out var canReport))
+            ReportDeadBodyPatch.CanReport[targetId] = canReport;
+    }
+    private void ClearDolls(byte masterId)
+    {
+        if (!Dolls.TryGetValue(masterId, out var dolls) || dolls.Count == 0) return;
+
+        foreach (var doll in dolls.ToArray()) RemoveDoll(masterId, doll);
+        if (AmongUsClient.Instance.AmHost && _Player != null) SendRPC(2, byte.MaxValue);
+    }
+    public override void Remove(byte playerId) => ClearDolls(playerId);
     public override void AfterMeetingTasks()
     {
-        if (_Player == null) return;
-
-        Dolls[_Player.PlayerId].Clear();
+        ClearDolls(_state.PlayerId);
         AbilityLimit = VoodoosPerRound.GetInt();
     }
     public override bool CheckMurderOnOthersTarget(PlayerControl killer, PlayerControl target)
