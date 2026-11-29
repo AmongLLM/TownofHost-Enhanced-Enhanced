@@ -398,6 +398,14 @@ public static class Utils
         var TextData = GetRoleAndSubText(seerId, targetId, notShowAddOns, isMeeting, useShortNames);
         return ColorString(TextData.Item2, TextData.Item1);
     }
+    internal static string GetIllusionistCovenRoleText()
+    {
+        var roles = CustomRolesHelper.AllRoles.Where(role => role.IsCoven() && role.IsEnable()).ToArray();
+        return roles.Length == 0
+            ? ColorString(GetRoleColor(CustomRoles.Coven), GetString("TeamCoven"))
+            : roles.RandomElement().ToColoredString();
+    }
+
     public static string GetRoleName(CustomRoles role, bool forUser = true)
     {
         return GetRoleString(Enum.GetName(typeof(CustomRoles), role), forUser);
@@ -2231,14 +2239,7 @@ public static class Utils
                             TargetRoleText += TaskState.GetTaskState();
                         }
                         if (seer.IsAlive() && Overseer.IsRevealedPlayer(seer, target) && Illusionist.IsNonCovIllusioned(target.PlayerId))
-                        {
-                            var randomRole = CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCoven()).ToList().RandomElement();
-                            TargetRoleText = ColorString(GetRoleColor(randomRole), GetString(randomRole.ToString()));
-                            if (randomRole is CustomRoles.CovenLeader or CustomRoles.Jinx or CustomRoles.Illusionist or CustomRoles.VoodooMaster) // Roles with Ability Uses
-                            {
-                                TargetRoleText += randomRole.GetStaticRoleClass().GetProgressText(target.PlayerId, false);
-                            }
-                        }
+                            TargetRoleText = GetIllusionistCovenRoleText();
                         // ====== Target player name ======
 
                         string TargetPlayerName = target.GetRealName(isForMeeting);

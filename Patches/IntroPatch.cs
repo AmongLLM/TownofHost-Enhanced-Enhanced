@@ -752,8 +752,8 @@ class BeginCrewmatePatch
             case CustomRoles.Bomber:
             case CustomRoles.Conjurer:
                 var sound = ShipStatus.Instance.CommonTasks.FirstOrDefault(task => task.TaskType == TaskTypes.FixWiring)
-                .MinigamePrefab.OpenSound;
-                PlayerControl.LocalPlayer.Data.Role.IntroSound = sound;
+                    ?.MinigamePrefab?.OpenSound;
+                if (sound != null) PlayerControl.LocalPlayer.Data.Role.IntroSound = sound;
                 break;
 
             case CustomRoles.Workaholic:

@@ -881,14 +881,7 @@ class MeetingHudStartPatch
         if (!seer.Data.IsDead && Overseer.IsRevealedPlayer(seer, target) && (target.Is(CustomRoles.Trickster) || Illusionist.IsCovIllusioned(target.PlayerId)))
             roleText.text = Overseer.GetRandomRole(seer.PlayerId) + TaskState.GetTaskState();
         if (!seer.Data.IsDead && Overseer.IsRevealedPlayer(seer, target) && Illusionist.IsNonCovIllusioned(target.PlayerId))
-        {
-            var randomRole = CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCoven()).ToList().RandomElement();
-            roleText.text = ColorString(GetRoleColor(randomRole), GetString(randomRole.ToString()));
-            if (randomRole.GetStaticRoleClass().IsMethodOverridden("GetProgressText")) // Roles with Ability Uses
-            {
-                roleText.text += randomRole.GetStaticRoleClass().GetProgressText(PlayerControl.LocalPlayer.PlayerId, false);
-            }
-        }
+            roleText.text = GetIllusionistCovenRoleText();
         var suffix = seer.GetRoleClass()?.GetSuffix(seer, target, isForMeeting: true)
             + CustomRoleManager.GetSuffixOthers(seer, target, isForMeeting: true);
         if (suffix.Length == 0) return;
