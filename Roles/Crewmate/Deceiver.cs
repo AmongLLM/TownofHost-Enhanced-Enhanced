@@ -86,7 +86,7 @@ internal class Deceiver : RoleBase
         var target = pc;
         if (killer == null) return false;
 
-        if (target.GetCustomRole() is not CustomRoles.SerialKiller or CustomRoles.Pursuer or CustomRoles.Deputy or CustomRoles.Deceiver or CustomRoles.Poisoner)
+        if (target.GetCustomRole() is not (CustomRoles.SerialKiller or CustomRoles.Pursuer or CustomRoles.Deputy or CustomRoles.Deceiver or CustomRoles.Poisoner))
         {
             target.SetDeathReason(PlayerState.DeathReason.Misfire);
             target.RpcMurderPlayer(target);

@@ -95,7 +95,7 @@ internal class Pursuer : RoleBase
         if (killer == null) return false;
 
         // TOS2 logic, roleblockers can't be roleblocked and also serial killer
-        if (target.GetCustomRole() is not CustomRoles.SerialKiller or CustomRoles.Pursuer or CustomRoles.Deputy or CustomRoles.Deceiver or CustomRoles.Poisoner)
+        if (target.GetCustomRole() is not (CustomRoles.SerialKiller or CustomRoles.Pursuer or CustomRoles.Deputy or CustomRoles.Deceiver or CustomRoles.Poisoner))
         {
             target.SetDeathReason(PlayerState.DeathReason.Misfire);
             target.RpcMurderPlayer(target);

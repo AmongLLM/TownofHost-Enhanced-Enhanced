@@ -157,14 +157,25 @@ internal class Quizmaster : RoleBase
 
     private static QuizQuestionBase GetRandomQuestion(List<QuizQuestionBase> qt)
     {
-        List<QuizQuestionBase> questions = qt.Where(a => a.Stage <= MaxQuestionDifficulty.GetInt() && a.Stage >= MinQuestionDifficulty.GetInt()).ToList();
+        var minDifficulty = MinQuestionDifficulty.GetInt();
+        var maxDifficulty = MaxQuestionDifficulty.GetInt();
+        if (minDifficulty > maxDifficulty) (minDifficulty, maxDifficulty) = (maxDifficulty, minDifficulty);
+        List<QuizQuestionBase> questions = qt.Where(a => a.Stage <= maxDifficulty && a.Stage >= minDifficulty).ToList();
+        if (questions.Count == 0) questions = qt;
         var rnd = IRandom.Instance;
-        QuizQuestionBase question = questions[rnd.Next(0, questions.Count)];
-        if (question == previousQuestion)
+        QuizQuestionBase question;
+        if (questions.Count == 0)
+        {
+            question = new PlrColorQuestion { Stage = 1, Question = "LastReportPlayerColor", QuizmasterQuestionType = QuizmasterQuestionType.ReportColorQuestion };
+        }
+        else
         {
             question = questions[rnd.Next(0, questions.Count)];
+            if (question == previousQuestion)
+            {
+                question = questions[rnd.Next(0, questions.Count)];
+            }
         }
-        question ??= new PlrColorQuestion { Stage = 1, Question = "LastReportPlayerColor", QuizmasterQuestionType = QuizmasterQuestionType.ReportColorQuestion };
 
         previousQuestion = question;
         question.FixUnsetAnswers();
@@ -251,6 +262,7 @@ internal class Quizmaster : RoleBase
                 new SetAnswersQuestion { Stage = 5, Question = "NotFromTOS2", Answer = "Moon Dancer", PossibleAnswers = { "Coven Leader", "Jinx", "Marshall", "Doomsayer", "Baker", "Moon Dancer", "Pirate", "Mayor", "Veteran", "Psychic" }, QuizmasterQuestionType = QuizmasterQuestionType.NotFromTOS2 },
             ];
 
+            if (CustomMapCompatibility.IsActive) Questions.RemoveAll(question => question is SabotageQuestion);
             Question = GetRandomQuestion(Questions);
         }
     }
@@ -323,11 +335,11 @@ internal class Quizmaster : RoleBase
             => hud.KillButton.OverrideText(GetString(allowedKilling ? "KillButtonText" : "QuizmasterKillButtonText"));
 
     public override string GetMark(PlayerControl seer, PlayerControl target = null, bool isForMeeting = false)
-        => (!isForMeeting && seer.PlayerId != target.PlayerId && MarkedPlayer == target.PlayerId) ? Utils.ColorString(Utils.GetRoleColor(CustomRoles.Quizmaster), " ï¼Ÿï¼") : string.Empty;
+        => (!isForMeeting && seer.PlayerId != target.PlayerId && MarkedPlayer == target.PlayerId) ? Utils.ColorString(Utils.GetRoleColor(CustomRoles.Quizmaster), " ?!") : string.Empty;
 
 
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
-            => (isForMeeting && MarkedPlayer == target.PlayerId) ? Utils.ColorString(Utils.GetRoleColor(CustomRoles.Quizmaster), " ï¼Ÿï¼") : string.Empty;
+            => (isForMeeting && MarkedPlayer == target.PlayerId) ? Utils.ColorString(Utils.GetRoleColor(CustomRoles.Quizmaster), " ?!") : string.Empty;
 
 
     public static void OnSabotageCall(SystemTypes systemType)

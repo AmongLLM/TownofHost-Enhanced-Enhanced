@@ -99,7 +99,21 @@ internal class Snitch : RoleBase
     }
 
     private static bool IsSnitchTarget(PlayerControl target)
-        => HasEnabled && (target.Is(Custom_Team.Impostor) && !target.Is(CustomRoles.Trickster) || (target.IsNeutralKiller() && CanFindNeutralKiller) || (target.IsNeutralApocalypse() && CanFindNeutralApocalypse) || (target.IsPlayerCoven() && CanFindCoven) || (target.Is(CustomRoles.Madmate) && CanFindMadmate) || (target.Is(CustomRoles.Rascal) && CanFindMadmate));
+    {
+        if (!HasEnabled) return false;
+        if (Illusionist.SnitchCanIllusioned.GetBool())
+        {
+            if (Illusionist.IsCovIllusioned(target.PlayerId)) return false;
+            if (Illusionist.IsNonCovIllusioned(target.PlayerId)) return CanFindCoven;
+        }
+
+        return (target.Is(Custom_Team.Impostor) && !target.Is(CustomRoles.Trickster))
+            || (target.IsNeutralKiller() && CanFindNeutralKiller)
+            || (target.IsNeutralApocalypse() && CanFindNeutralApocalypse)
+            || (target.IsPlayerCoven() && CanFindCoven)
+            || (target.Is(CustomRoles.Madmate) && CanFindMadmate)
+            || (target.Is(CustomRoles.Rascal) && CanFindMadmate);
+    }
 
     private void CheckTask(PlayerControl snitch)
     {
@@ -179,7 +193,7 @@ internal class Snitch : RoleBase
                 {
                     foreach (var target in Main.AllAlivePlayerControls)
                     {
-                        if (!IsSnitchTarget(target) || !(Illusionist.IsNonCovIllusioned(target.PlayerId) && Illusionist.SnitchCanIllusioned.GetBool())) continue;
+                        if (!IsSnitchTarget(target)) continue;
 
                         var targetId = target.PlayerId;
 
