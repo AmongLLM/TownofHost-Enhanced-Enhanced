@@ -55,6 +55,7 @@ internal static class AssignmentStreams
     internal const uint Mini = 4;
     internal const uint HiddenRoles = 5;
     internal const uint AddonOrder = 6;
+    internal const uint ImpostorCounts = 7;
     internal const uint AddonChance = 0x10000;
     internal const uint AddonPlayers = 0x20000;
 }
