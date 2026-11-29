@@ -70,6 +70,9 @@ internal static class FactionChat
             }
         }
 
+        // A Necromancer keeps their Coven membership while temporarily copying another main role.
+        if (state.IsNecromancer) return faction == CustomRoles.Coven;
+
         var role = state.MainRole;
         return faction switch
         {

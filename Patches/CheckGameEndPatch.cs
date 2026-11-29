@@ -88,11 +88,16 @@ class GameEndCheckerForNormal
         });
     }
 
-    private static bool IsTeamWinner(PlayerControl pc, CountTypes countType, CustomWinner team) => team == CustomWinner.Crewmate
-        ? (pc.Is(Custom_Team.Crewmate) && (countType == CountTypes.Crew || pc.Is(CustomRoles.Soulless))) ||
-          (pc.Is(CustomRoles.Admired) && !WinnerIds.Contains(pc.PlayerId) && !Main.PlayerStates[pc.PlayerId].IsNecromancer)
-        : ((pc.Is(Custom_Team.Impostor) || pc.GetCustomRole().IsMadmate()) && (countType == CountTypes.Impostor || pc.Is(CustomRoles.Soulless)) && !Main.PlayerStates[pc.PlayerId].IsNecromancer) ||
-          (pc.Is(CustomRoles.Madmate) && !WinnerIds.Contains(pc.PlayerId));
+    private static bool IsTeamWinner(PlayerControl pc, CountTypes countType, CustomWinner team)
+    {
+        if (pc.IsNecromancerState() || pc.Is(CustomRoles.Enchanted)) return false;
+
+        return team == CustomWinner.Crewmate
+            ? (pc.Is(Custom_Team.Crewmate) && (countType == CountTypes.Crew || pc.Is(CustomRoles.Soulless))) ||
+              (pc.Is(CustomRoles.Admired) && !WinnerIds.Contains(pc.PlayerId))
+            : ((pc.Is(Custom_Team.Impostor) || pc.GetCustomRole().IsMadmate()) && (countType == CountTypes.Impostor || pc.Is(CustomRoles.Soulless))) ||
+              (pc.Is(CustomRoles.Madmate) && !WinnerIds.Contains(pc.PlayerId));
+    }
 
     [HarmonyPriority(Priority.First)]
     public static bool Prefix()
@@ -166,14 +171,10 @@ class GameEndCheckerForNormal
                         }
                         break;
                     case CustomWinner.Coven:
-                        if (((pc.Is(Custom_Team.Coven) || pc.Is(CustomRoles.Enchanted) || Main.PlayerStates[pc.PlayerId].IsNecromancer) && (countType == CountTypes.Coven || pc.Is(CustomRoles.Soulless)))
-                            || pc.Is(CustomRoles.Enchanted) && !WinnerIds.Contains(pc.PlayerId))
-                        {
-                            WinnerIds.Add(pc.PlayerId);
-                        }
+                        if (IsCovenWinner(pc)) WinnerIds.Add(pc.PlayerId);
                         break;
                     case CustomWinner.Apocalypse:
-                        if ((pc.IsNeutralApocalypse()) && (countType == CountTypes.Apocalypse || pc.Is(CustomRoles.Soulless) && !Main.PlayerStates[pc.PlayerId].IsNecromancer)
+                        if (pc.IsNeutralApocalypse() && !pc.IsNecromancerState() && (countType == CountTypes.Apocalypse || pc.Is(CustomRoles.Soulless))
                             && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
@@ -427,17 +428,9 @@ class GameEndCheckerForNormal
                             break;
                     }
                 }
-                if (Main.AllAlivePlayerControls.All(p => p.IsNeutralApocalypse()))
+                if (Main.AllAlivePlayerControls.All(p => p.IsNeutralApocalypse() && !p.IsNecromancerState() && !p.Is(CustomRoles.Enchanted)))
                 {
-                    foreach (var pc in Main.AllPlayerControls.Where(x => x.IsNeutralApocalypse() && !Main.PlayerStates[x.PlayerId].IsNecromancer))
-                    {
-                        if (!WinnerIds.Contains(pc.PlayerId))
-                            WinnerIds.Add(pc.PlayerId);
-                    }
-                }
-                if (Main.AllAlivePlayerControls.All(p => p.IsPlayerCoven() || p.IsNecromancerState() || p.Is(CustomRoles.Enchanted)))
-                {
-                    foreach (var pc in Main.AllPlayerControls.Where(x => x.IsPlayerCoven() || x.Is(CustomRoles.Enchanted) || Main.PlayerStates[x.PlayerId].IsNecromancer))
+                    foreach (var pc in Main.AllPlayerControls.Where(x => x.IsNeutralApocalypse() && !x.IsNecromancerState() && !x.Is(CustomRoles.Enchanted)))
                     {
                         if (!WinnerIds.Contains(pc.PlayerId))
                             WinnerIds.Add(pc.PlayerId);
@@ -479,10 +472,11 @@ class GameEndCheckerForNormal
                 }
 
                 //Neutral Win Together
-                if (Options.NeutralWinTogether.GetBool() && !WinnerIds.Any(x => Utils.GetPlayerById(x) != null && (Utils.GetPlayerById(x).GetCustomRole().IsCrewmate() || Utils.GetPlayerById(x).GetCustomRole().IsImpostor() || Utils.GetPlayerById(x).GetCustomRole().IsCoven()) && !Main.PlayerStates[x].IsNecromancer))
+                if (Options.NeutralWinTogether.GetBool() && WinnerTeam != CustomWinner.Coven && !WinnerIds.Any(x => Utils.GetPlayerById(x) != null && (Utils.GetPlayerById(x).GetCustomRole().IsCrewmate() || Utils.GetPlayerById(x).GetCustomRole().IsImpostor() || Utils.GetPlayerById(x).GetCustomRole().IsCoven()) && !Main.PlayerStates[x].IsNecromancer))
                 {
                     foreach (var pc in Main.AllPlayerControls)
-                        if (pc.GetCustomRole().IsNeutral() && !WinnerIds.Contains(pc.PlayerId) && !WinnerRoles.Contains(pc.GetCustomRole()))
+                        if (pc.GetCustomRole().IsNeutral() && !pc.IsNecromancerState() && !pc.Is(CustomRoles.Enchanted)
+                            && !WinnerIds.Contains(pc.PlayerId) && !WinnerRoles.Contains(pc.GetCustomRole()))
                             WinnerIds.Add(pc.PlayerId);
                 }
                 else if (!Options.NeutralWinTogether.GetBool() && Options.NeutralRoleWinTogether.GetBool())
@@ -490,10 +484,11 @@ class GameEndCheckerForNormal
                     foreach (var id in WinnerIds)
                     {
                         var pc = Utils.GetPlayerById(id);
-                        if (pc == null || !pc.GetCustomRole().IsNeutral() || Main.PlayerStates[pc.PlayerId].IsNecromancer) continue;
+                        if (pc == null || !pc.GetCustomRole().IsNeutral() || pc.IsNecromancerState() || pc.Is(CustomRoles.Enchanted)) continue;
 
                         foreach (var tar in Main.AllPlayerControls)
-                            if (!WinnerIds.Contains(tar.PlayerId) && tar.GetCustomRole() == pc.GetCustomRole())
+                            if (!WinnerIds.Contains(tar.PlayerId) && tar.GetCustomRole() == pc.GetCustomRole()
+                                && !tar.IsNecromancerState() && !tar.Is(CustomRoles.Enchanted))
                                 WinnerIds.Add(tar.PlayerId);
                     }
                 }
@@ -565,7 +560,7 @@ class GameEndCheckerForNormal
                 continue;
             }
             bool canWin = WinnerIds.Contains(pc.PlayerId) ||
-                    WinnerRoles.Contains(pc.GetCustomRole());
+                    (!pc.IsNecromancerState() && !pc.Is(CustomRoles.Enchanted) && WinnerRoles.Contains(pc.GetCustomRole()));
             bool isCrewmateWin = reason.Equals(GameOverReason.CrewmatesByVote) || reason.Equals(GameOverReason.CrewmatesByTask);
             SetGhostRole(ToGhostImpostor: canWin ^ isCrewmateWin);
             continue;

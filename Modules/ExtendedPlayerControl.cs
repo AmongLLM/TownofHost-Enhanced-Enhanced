@@ -1404,7 +1404,8 @@ static class ExtendedPlayerControl
     public static bool IsTransformedNeutralApocalypse(this PlayerControl player) => player.GetCustomRole().IsTNA();
     public static bool IsNonNeutralKiller(this PlayerControl player) => player.GetCustomRole().IsNonNK();
     public static bool IsPlayerCoven(this PlayerControl player) => player.GetCustomRole().IsCoven();
-    public static bool IsNecromancerState(this PlayerControl player) => Main.PlayerStates[player.PlayerId].IsNecromancer;
+    public static bool IsNecromancerState(this PlayerControl player) =>
+        player != null && Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsNecromancer;
     public static bool IsMurderedThisRound(this PlayerControl player) => player.PlayerId.IsMurderedThisRound();
     public static bool IsMurderedThisRound(this byte playerId) => Main.MurderedThisRound.Contains(playerId);
 

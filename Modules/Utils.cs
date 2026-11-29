@@ -671,7 +671,7 @@ public static class Utils
             return false;
         }
 
-        if (States.Disconnected) return false;
+        if (States.Disconnected || (ForRecompute && States.IsNecromancer)) return false;
         //if (playerData.Role.IsImpostor)
         //    hasTasks = false; //Tasks are determined based on CustomRole
 
