@@ -448,12 +448,14 @@ public static class CustomRolesHelper
         //Coven Leader cant be recruited when they have the necronomicon
         else if (CovenManager.HasNecronomicon(target.PlayerId) && target.Is(CustomRoles.CovenLeader)) return false;
 
+        if ((recruiter.Is(CustomRoles.Ritualist) || addon == CustomRoles.Enchanted) && !Ritualist.CanBeConverted(target, addon)) return false;
+
         return addon switch
         {
             CustomRoles.Charmed => Cultist.CanBeCharmed(target),
             CustomRoles.Madmate => recruiter.Is(CustomRoles.Gangster) ? target.CanBeMadmate(forGangster: true) : target.CanBeMadmate(forAdmirer: true),
             CustomRoles.Admired => Admirer.CanBeAdmired(target, recruiter),
-            CustomRoles.Enchanted => Ritualist.CanBeConverted(target, recruiter),
+            CustomRoles.Enchanted => true,
             CustomRoles.Recruit => Jackal.CanBeSidekick(target),
             CustomRoles.Infected => Infectious.CanBeBitten(target),
             CustomRoles.Contagious => target.CanBeInfected(),

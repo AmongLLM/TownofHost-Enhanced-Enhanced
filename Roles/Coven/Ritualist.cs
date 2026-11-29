@@ -1,7 +1,6 @@
 using AmongUs.GameOptions;
 using Hazel;
 using System;
-using System.Text.RegularExpressions;
 using TOHE.Modules.ChatManager;
 using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.Core;
@@ -52,7 +51,7 @@ internal class Ritualist : CovenManager
     public override void Add(byte PlayerId)
     {
         EnchantedPlayers[PlayerId] = [];
-        RitualLimit.Add(PlayerId, MaxRitsPerRound.GetInt());
+        RitualLimit[PlayerId] = MaxRitsPerRound.GetInt();
     }
     public override bool CanUseKillButton(PlayerControl pc) => HasNecronomicon(pc);
     public override void OnReportDeadBody(PlayerControl hatsune, NetworkedPlayerInfo miku)
@@ -85,7 +84,7 @@ internal class Ritualist : CovenManager
 
         int operate = 0; // 1:ID 2:猜测
         msg = msg.ToLower().TrimStart().TrimEnd();
-        if (CheckCommond(ref msg, "id|guesslist|gl编号|玩家编号|玩家id|id列表|玩家列表|列表|所有id|全部id||編號|玩家編號")) operate = 1;
+        if (CheckCommond(ref msg, "id|guesslist|gl|编号|玩家编号|玩家id|id列表|玩家列表|列表|所有id|全部id|編號|玩家編號")) operate = 1;
         else if (CheckCommond(ref msg, "rt|rit|ritual|bloodritual|鲜血仪式|仪式|献祭|举行|附魔", false)) operate = 2;
         else return false;
 
@@ -125,11 +124,6 @@ internal class Ritualist : CovenManager
                 pc.ShowInfoMessage(isUI, GetString("GuessNull"));
                 return true;
             }
-            if (candidates.Length == 0)
-            {
-                pc.ShowInfoMessage(isUI, error);
-                return true;
-            }
             var selected = GuessCandidateSelector.Select(candidates,
                 candidate => GetCandidateError(pc, target, candidate) == null, candidate => target.Is(candidate));
             if (!selected.HasValue)
@@ -141,7 +135,6 @@ internal class Ritualist : CovenManager
             {
                 ChatBufferCover.Send(ChatBufferCover.Kind.Ritual);
             }
-            else if (!HostOnlyChatCommand.IsActive && pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
             else if (pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
             var role = selected.Value;
             if (RitualLimit[pc.PlayerId] <= 0)
@@ -243,15 +236,17 @@ internal class Ritualist : CovenManager
     */
     public override void AfterMeetingTasks()
     {
-        foreach (var rit in EnchantedPlayers.Keys)
+        var ritualist = _Player;
+        if (ritualist == null || ritualist.Data == null || ritualist.Data.Disconnected) return;
+
+        var pending = EnchantedPlayers[ritualist.PlayerId];
+        foreach (var id in pending)
         {
-            var ritualist = GetPlayerById(rit);
-            foreach (var pc in EnchantedPlayers[rit])
-            {
-                ConvertRole(ritualist, GetPlayerById(pc));
-            }
-            EnchantedPlayers[rit].Clear();
+            var target = GetPlayerById(id);
+            if (target != null && target.Data != null && !target.Data.Disconnected && target.IsAlive())
+                ConvertRole(ritualist, target);
         }
+        pending.Clear();
     }
     public void ConvertRole(PlayerControl killer, PlayerControl target)
     {
@@ -269,53 +264,16 @@ internal class Ritualist : CovenManager
     }
     private static bool MsgToPlayerAndRole(string msg, out byte id, out CustomRoles[] roles, out string error)
     {
-        if (msg.StartsWith("/")) msg = msg.Replace("/", string.Empty);
-
-        Regex r = new("\\d+");
-        MatchCollection mc = r.Matches(msg);
-        string result = string.Empty;
-        for (int i = 0; i < mc.Count; i++)
-        {
-            result += mc[i];//匹配结果是完整的数字，此处可以不做拼接的
-        }
-
-        if (int.TryParse(result, out int num))
-        {
-            id = Convert.ToByte(num);
-        }
-        else
-        {
-            id = byte.MaxValue;
-            error = GetString("RitualistCommandHelp");
-            roles = [];
-            return false;
-        }
-
-        PlayerControl target = Utils.GetPlayerById(id);
-        if (target == null || target.Data.IsDead)
-        {
-            error = GetString("GuessNull");
-            roles = [];
-            return false;
-        }
-
-        /*
-        if (!ChatCommands.GetRoleByName(msg, out role))
-        {
-            error = GetString("RitualistCommandHelp");
-            return false;
-        }
-        */
         roles = [];
-        error = GetString("GuessHelp");
+        error = GetString("RitualistCommandHelp");
         if (!RoleNameIndex.TrySplitGuess(msg, out id, out var roleName)) return false;
+
         roles = RoleNameResolver.Resolve(roleName);
         return roles.Length != 0;
     }
     public static bool CheckCommond(ref string msg, string command, bool exact = true)
     {
-        var comList = command.Split('|');
-        foreach (var comm in comList)
+        foreach (var comm in command.Split('|').OrderByDescending(alias => alias.Length))
         {
             if (exact)
             {
@@ -325,22 +283,18 @@ internal class Ritualist : CovenManager
             {
                 if (msg.StartsWith("/" + comm))
                 {
-                    msg = msg.Replace("/" + comm, string.Empty);
+                    msg = msg[(comm.Length + 1)..];
                     return true;
                 }
             }
         }
         return false;
     }
-    public static bool CanBeConverted(PlayerControl target, PlayerControl recruiter)
+    public static bool CanBeConverted(PlayerControl target, CustomRoles addon)
     {
-        if (target == null) return false;
-        if (target.IsPlayerCovenTeam())
-        {
-            if (recruiter.GetBetrayalAddon(true) is not CustomRoles.Enchanted or CustomRoles.NotAssigned && ConvertedRitCanTargetCoven.GetBool()) return true;
-            else return false;
-        }
         if (target.IsTransformedNeutralApocalypse() && !TNACanBeRitualed.GetBool()) return false;
-        return true;
+
+        return !target.IsPlayerCovenTeam()
+            || (addon is not (CustomRoles.Enchanted or CustomRoles.NotAssigned) && ConvertedRitCanTargetCoven.GetBool());
     }
 }
