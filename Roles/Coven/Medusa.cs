@@ -1,5 +1,6 @@
 using AmongUs.GameOptions;
 using Hazel;
+using InnerNet;
 
 using static TOHE.Options;
 using static TOHE.Translator;
@@ -57,17 +58,19 @@ internal class Medusa : CovenManager
         GetPlayerById(playerId)?.AddDoubleTrigger();
     }
 
-    public void SendRPC(PlayerControl player, PlayerControl target)
+    private static void SendRPC(PlayerControl player, byte targetId, bool stoned)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
-        writer.Write(player.PlayerId);
-        writer.Write(target.PlayerId);
+        writer.WriteNetObject(player);
+        writer.Write(targetId);
+        writer.Write(stoned);
         CustomRpcTransport.Finish(writer);
     }
-    public override void ReceiveRPC(MessageReader reader, PlayerControl NaN)
+    public override void ReceiveRPC(MessageReader reader, PlayerControl player)
     {
-        byte playerId = reader.ReadByte();
-        StonedPlayers[playerId].Add(reader.ReadByte());
+        byte targetId = reader.ReadByte();
+        if (reader.ReadBoolean()) StonedPlayers[player.PlayerId].Add(targetId);
+        else StonedPlayers[player.PlayerId].Remove(targetId);
     }
     public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = StoneCooldown.GetFloat();
     //public override void ApplyGameOptions(IGameOptions opt, byte id) => opt.SetVision(HasImpostorVision.GetBool());
@@ -110,7 +113,7 @@ internal class Medusa : CovenManager
     {
         if (killer == null || target == null) return;
         StonedPlayers[killer.PlayerId].Add(target.PlayerId);
-        SendRPC(killer, target);
+        SendRPC(killer, target.PlayerId, stoned: true);
         killer.ResetKillCooldown();
         killer.SetKillCooldown();
         killer.Notify(string.Format(GetString("MedusaStonedPlayer"), target.GetRealName()));
@@ -121,7 +124,8 @@ internal class Medusa : CovenManager
         {
             dusa.Notify(GetString("MedusaStoningStart"), StoneDuration.GetFloat());
             isStoning = true;
-            originalSpeed.Add(player, Main.AllPlayerSpeed[player]);
+            if (!originalSpeed.TryAdd(player, Main.AllPlayerSpeed[player])) continue;
+            bool couldReport = ReportDeadBodyPatch.CanReport[player];
             Main.AllPlayerSpeed[player] = 0f;
             ReportDeadBodyPatch.CanReport[player] = false;
             GetPlayerById(player).MarkDirtySettings();
@@ -132,9 +136,11 @@ internal class Medusa : CovenManager
                 // sometimes it doesn't contain the player for some stupid reason
                 if (originalSpeed.ContainsKey(player)) Main.AllPlayerSpeed[player] = originalSpeed[player];
                 else Main.AllPlayerSpeed[player] = AURoleOptions.PlayerSpeedMod;
-                GetPlayerById(player).SyncSettings();
+                ReportDeadBodyPatch.CanReport[player] = couldReport;
+                GetPlayerById(player)?.SyncSettings();
                 if (originalSpeed.ContainsKey(player)) originalSpeed.Remove(player);
                 StonedPlayers[dusa.PlayerId].Remove(player);
+                SendRPC(dusa, player, stoned: false);
             }, StoneDuration.GetFloat(), "Medusa Revert Stone");
         }
     }
@@ -152,7 +158,7 @@ internal class Medusa : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsStoned(seer.PlayerId, target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsStoned(_Player.PlayerId, target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Medusa), "♻");
         }

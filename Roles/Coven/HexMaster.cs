@@ -77,24 +77,20 @@ internal class HexMaster : CovenManager
         CustomRoleManager.OnFixedUpdateOthers.Add(OnFixedUpdateOthers);
     }
 
-    private  void SendRPC(bool regularHex, byte hexId, byte target = 255, byte oldHex = 255, byte newHex = 255)
+    private void SendRPC(bool regularHex, byte hexId, byte target = 255)
     {
         if (regularHex)
         {
             var writer = CustomRpcTransport.Start(CustomRPC.DoHex, SendOption.Reliable);
-            writer.WriteNetObject(_Player);
             writer.Write(hexId);
             writer.Write(target);
             CustomRpcTransport.Finish(writer);
         }
         else
         {
-            var player = Utils.GetPlayerById(hexId);
-            if (player == null) return;
-            var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
-            writer.WriteNetObject(_Player);
-            writer.Write(newHex);
-            writer.Write(oldHex);
+            var writer = CustomRpcTransport.Start(CustomRPC.SetKillOrHex, SendOption.Reliable);
+            writer.Write(hexId);
+            writer.Write(target);
             CustomRpcTransport.Finish(writer);
         }
     }
@@ -124,7 +120,7 @@ internal class HexMaster : CovenManager
 
     public override bool CanUseKillButton(PlayerControl pc) => true;
     // public override bool CanUseImpostorVentButton(PlayerControl pc) => true;
-    public override void SetKillCooldown(byte id) => HexCooldown.GetFloat();
+    public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = HexCooldown.GetFloat();
 
     /*
     private static bool IsHexMode(byte playerId)

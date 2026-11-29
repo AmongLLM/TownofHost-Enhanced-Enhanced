@@ -53,18 +53,21 @@ internal class Illusionist : CovenManager
         GetPlayerById(playerId)?.AddDoubleTrigger();
         CustomRoleManager.CheckDeadBodyOthers.Add(OnPlayerDead);
     }
-    public void SendRPC(PlayerControl player, PlayerControl target)
+    public void SendRPC(PlayerControl player, PlayerControl target = null)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
+        writer.WriteNetObject(player);
         writer.Write(player.PlayerId);
-        writer.Write(target.PlayerId);
+        writer.Write(target == null ? byte.MaxValue : target.PlayerId);
         CustomRpcTransport.Finish(writer);
     }
     public override void ReceiveRPC(MessageReader reader, PlayerControl NaN)
     {
         byte playerId = reader.ReadByte();
 
-        IllusionedPlayers[playerId].Add(reader.ReadByte());
+        byte targetId = reader.ReadByte();
+        if (targetId == byte.MaxValue) IllusionedPlayers[playerId].Clear();
+        else IllusionedPlayers[playerId].Add(targetId);
     }
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
@@ -83,6 +86,7 @@ internal class Illusionist : CovenManager
     }
     private void SetIllusioned(PlayerControl killer, PlayerControl target)
     {
+        if (AbilityLimit <= 0) return;
         IllusionedPlayers[killer.PlayerId].Add(target.PlayerId);
         AbilityLimit--;
         SendRPC(killer, target);
@@ -125,14 +129,18 @@ internal class Illusionist : CovenManager
     public override void AfterMeetingTasks()
     {
         if (ResetIllusionsPerRound.GetBool())
-            IllusionedPlayers.Clear();
+        {
+            IllusionedPlayers[_Player.PlayerId].Clear();
+            SendRPC(_Player);
+        }
     }
     private void OnPlayerDead(PlayerControl killer, PlayerControl deadPlayer, bool inMeeting)
     {
-        if (!ClearIllusionsWhenDead.GetBool()) return;
-        foreach (var player in IllusionedPlayers.Keys)
+        if (!ClearIllusionsWhenDead.GetBool() || _Player == null || deadPlayer.PlayerId != _Player.PlayerId) return;
+        if (IllusionedPlayers.TryGetValue(deadPlayer.PlayerId, out var targets))
         {
-            if (deadPlayer.PlayerId == player) IllusionedPlayers[player].Clear();
+            targets.Clear();
+            if (deadPlayer.GetRoleClass() is Illusionist) SendRPC(deadPlayer);
         }
     }
 

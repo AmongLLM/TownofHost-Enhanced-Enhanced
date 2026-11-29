@@ -1,4 +1,5 @@
 using Hazel;
+using InnerNet;
 using TOHE.Modules;
 
 using TOHE.Roles.AddOns;
@@ -70,6 +71,7 @@ internal class MoonDancer : CovenManager
     private void SendRPC(byte playerId)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
+        writer.WriteNetObject(_Player);
         writer.Write(playerId);
         if (playerId != byte.MaxValue)
         {

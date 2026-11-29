@@ -1,4 +1,5 @@
 using Hazel;
+using InnerNet;
 using TOHE.Modules;
 
 using static TOHE.Options;
@@ -115,6 +116,7 @@ internal class Jinx : CovenManager
     private void SendRPC(PlayerControl player, PlayerControl target)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
+        writer.WriteNetObject(player);
         writer.Write(player.PlayerId);
         writer.Write(target.PlayerId);
         CustomRpcTransport.Finish(writer);

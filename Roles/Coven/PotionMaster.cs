@@ -1,6 +1,7 @@
 using Hazel;
+using InnerNet;
 using System.Text;
-
+using TOHE.Roles.Core;
 using UnityEngine;
 using static TOHE.Options;
 using static TOHE.Translator;
@@ -28,7 +29,7 @@ internal class PotionMaster : CovenManager
     private static readonly Dictionary<byte, HashSet<byte>> BarrierList = [];
     private static readonly Dictionary<byte, int> RevealLimit = [];
     private static readonly Dictionary<byte, int> BarrierLimit = [];
-    private static byte PotionMode = 0;
+    private byte PotionMode = 0;
 
 
 
@@ -64,15 +65,16 @@ internal class PotionMaster : CovenManager
         pc?.AddDoubleTrigger();
     }
 
-    private static void SendRPC(byte typeId, PlayerControl player, PlayerControl target)
+    private void SendRPC(byte typeId, PlayerControl player, PlayerControl target = null)
     {
-        if (!player.IsNonHostModdedClient()) return;
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
+        writer.WriteNetObject(player);
         writer.Write(typeId);
         writer.Write(player.PlayerId);
-        writer.Write(target.PlayerId);
+        writer.Write(target == null ? byte.MaxValue : target.PlayerId);
         if (typeId == 0) writer.Write(RevealLimit[player.PlayerId]);
         else if (typeId == 1) writer.Write(BarrierLimit[player.PlayerId]);
+        else if (typeId == 2) writer.Write(PotionMode);
         CustomRpcTransport.Finish(writer);
     }
     public override void ReceiveRPC(MessageReader reader, PlayerControl NaN)
@@ -90,6 +92,12 @@ internal class PotionMaster : CovenManager
             case 1:
                 BarrierList[playerId].Add(targetId);
                 BarrierLimit[playerId] = reader.ReadInt32();
+                break;
+            case 2:
+                PotionMode = reader.ReadByte();
+                break;
+            case 3:
+                BarrierList[playerId].Clear();
                 break;
         }
     }
@@ -122,7 +130,7 @@ internal class PotionMaster : CovenManager
     }
 
     public static bool IsReveal(byte seer, byte target) => RevealList[seer].Contains(target);
-    private static void SetRitual(PlayerControl killer, PlayerControl target)
+    private void SetRitual(PlayerControl killer, PlayerControl target)
     {
         switch (PotionMode)
         {
@@ -180,8 +188,9 @@ internal class PotionMaster : CovenManager
                 pm.Notify(string.Format(GetString("PotionMasterPotionSwitch"), GetString("PotionMasterReveal")));
                 break;
         }
+        SendRPC(2, pm);
     }
-    public static byte CurrentPotion() => PotionMode;
+    public static byte CurrentPotion(PlayerControl player) => ((PotionMaster)player.GetRoleClass()).PotionMode;
     public override string GetLowerText(PlayerControl seer, PlayerControl seen = null, bool isForMeeting = false, bool isForHud = false)
     {
         if (seer == null || !seer.IsAlive() || isForMeeting || !isForHud) return string.Empty;
@@ -224,7 +233,7 @@ internal class PotionMaster : CovenManager
     public override bool CheckMurderOnOthersTarget(PlayerControl killer, PlayerControl target)
     {
         if (_Player == null || !_Player.IsAlive()) return false;
-        if (!IsBarriered(killer.PlayerId, target.PlayerId)) return false;
+        if (!IsBarriered(_Player.PlayerId, target.PlayerId)) return false;
 
         killer.RpcGuardAndKill(target);
         killer.ResetKillCooldown();
@@ -237,6 +246,7 @@ internal class PotionMaster : CovenManager
     public override void AfterMeetingTasks()
     {
         BarrierList[_Player.PlayerId].Clear();
+        SendRPC(3, _Player);
     }
     public override void SetAbilityButtonText(HudManager hud, byte playerId)
     {
@@ -255,7 +265,7 @@ internal class PotionMaster : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsBarriered(seer.PlayerId, target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsBarriered(_Player.PlayerId, target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.PotionMaster), "✚");
         }

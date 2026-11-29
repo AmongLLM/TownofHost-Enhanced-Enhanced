@@ -26,6 +26,7 @@ internal class Dreamweaver : CovenManager
 
     private static readonly Dictionary<byte, HashSet<byte>> DreamwovenList = [];
     private static readonly Dictionary<byte, HashSet<byte>> InsomniaList = [];
+    private static readonly Dictionary<byte, (RoleBase Role, float AbilityLimit, float KillTimer)> PreviousAbilities = [];
 
 
     public override void SetupCustomOption()
@@ -40,6 +41,7 @@ internal class Dreamweaver : CovenManager
     {
         DreamwovenList.Clear();
         InsomniaList.Clear();
+        PreviousAbilities.Clear();
     }
     public override void Add(byte playerId)
     {
@@ -51,6 +53,7 @@ internal class Dreamweaver : CovenManager
     private static void SendRPC(byte typeId, PlayerControl player, PlayerControl target)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
+        writer.WriteNetObject(player);
         writer.Write(typeId);
         writer.Write(player.PlayerId);
         writer.Write(target.PlayerId);
@@ -68,12 +71,20 @@ internal class Dreamweaver : CovenManager
                 DreamwovenList[playerId].Add(targetId);
                 break;
             case 1:
+                DreamwovenList[playerId].Remove(targetId);
                 InsomniaList[playerId].Add(targetId);
+                break;
+            case 2:
+                DreamwovenList[playerId].Clear();
+                InsomniaList[playerId].Clear();
+                break;
+            case 3:
+                InsomniaList[playerId].Remove(targetId);
                 break;
         }
     }
     public override bool CanUseKillButton(PlayerControl pc) => true;
-    public override void SetKillCooldown(byte id) => AbilityCooldown.GetFloat();
+    public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = AbilityCooldown.GetFloat();
     public override void SetAbilityButtonText(HudManager hud, byte playerId) =>
         hud.KillButton.OverrideText(GetString("Dreamweaver.KillButtonText"));
     public override Sprite GetKillButtonSprite(PlayerControl player, bool shapeshifting) => CustomButton.Get("Dreamweave");
@@ -109,14 +120,7 @@ internal class Dreamweaver : CovenManager
     }
     private void OnPlayerDead(PlayerControl killer, PlayerControl deadPlayer, bool inMeeting)
     {
-        foreach (var player in DreamwovenList.Keys)
-        {
-            if (deadPlayer.PlayerId == player) ResetInsomnia(player);
-        }
-        foreach (var player in InsomniaList.Keys)
-        {
-            if (deadPlayer.PlayerId == player) ResetInsomnia(player);
-        }
+        if (DreamwovenList.ContainsKey(deadPlayer.PlayerId)) ResetInsomnia(deadPlayer.PlayerId);
     }
     private void SetDreamwoven(PlayerControl killer, PlayerControl target)
     {
@@ -142,7 +146,9 @@ internal class Dreamweaver : CovenManager
         InsomniaList[killer.PlayerId].Add(target.PlayerId);
         SendRPC(1, killer, target);
         target.Notify(GetString("Dreamweaver.InsomniaNotification"));
-        target.GetRoleClass().AbilityLimit = 0;
+        var role = target.GetRoleClass();
+        PreviousAbilities[target.PlayerId] = (role, role.AbilityLimit, target.GetKillTimer());
+        role.AbilityLimit = 0;
         target.SetKillCooldownV3(999);
         target.ResetKillCooldown();
     }
@@ -191,9 +197,10 @@ internal class Dreamweaver : CovenManager
             }
             else
             {
-                foreach (var target in DreamwovenList[player])
+                foreach (var target in DreamwovenList[player].ToArray())
                 {
-                    SetInsomnia(GetPlayerById(player), GetPlayerById(target));
+                    var targetPc = GetPlayerById(target);
+                    if (targetPc.IsAlive() && !targetPc.IsDisconnected()) SetInsomnia(GetPlayerById(player), targetPc);
                     DreamwovenList[player].Remove(target);
                 }
             }
@@ -201,15 +208,20 @@ internal class Dreamweaver : CovenManager
     }
     public override void OnFixedUpdate(PlayerControl player, bool lowLoad, long nowTime)
     {
-        foreach (var target in InsomniaList[player.PlayerId])
+        foreach (var target in InsomniaList[player.PlayerId].ToArray())
         {
             var targetPc = GetPlayerById(target);
-            if (targetPc == null || !targetPc.IsAlive())
+            if (!targetPc.IsAlive() || targetPc.IsDisconnected())
             {
                 InsomniaList[player.PlayerId].Remove(target);
+                PreviousAbilities.Remove(target);
+                if (targetPc != null) SendRPC(3, player, targetPc);
                 continue;
             }
-            if (targetPc.GetRoleClass().AbilityLimit > 0) targetPc.GetRoleClass().AbilityLimit = 0;
+            var role = targetPc.GetRoleClass();
+            if (PreviousAbilities.TryGetValue(target, out var previous) && previous.Role != role)
+                PreviousAbilities[target] = (role, role.AbilityLimit, previous.KillTimer);
+            if (role.AbilityLimit > 0) role.AbilityLimit = 0;
             if (targetPc.GetKillTimer() < 1)
             {
                 targetPc.SetKillCooldownV3(999);
@@ -221,10 +233,18 @@ internal class Dreamweaver : CovenManager
     {
         foreach (var player in InsomniaList[dreamweaver])
         {
-            Logger.Info($"{GetPlayerById(player).GetRealName()} has been cleared of Insomnia", "Dreamweaver");
+            var target = GetPlayerById(player);
+            if (target == null) { PreviousAbilities.Remove(player); continue; }
+            if (PreviousAbilities.Remove(player, out var previous))
+            {
+                if (target.GetRoleClass() == previous.Role) previous.Role.AbilityLimit = previous.AbilityLimit;
+                KillTimerManager.AllKillTimers[player] = 0f;
+                target.SetKillCooldownV3(previous.KillTimer);
+            }
+            Logger.Info($"{target.GetRealName()} has been cleared of Insomnia", "Dreamweaver");
             if (!GameStates.IsMeeting)
             {
-                GetPlayerById(player).Notify(GetString("Dreamweaver.DreamweaverDied"));
+                target.Notify(GetString("Dreamweaver.DreamweaverDied"));
             }
             else
             {
@@ -233,6 +253,8 @@ internal class Dreamweaver : CovenManager
         }
         DreamwovenList[dreamweaver].Clear();
         InsomniaList[dreamweaver].Clear();
+        var owner = GetPlayerById(dreamweaver);
+        if (owner != null && owner.GetRoleClass() is Dreamweaver) SendRPC(2, owner, owner);
     }
     public override void OnMeetingHudStart(PlayerControl pc)
     {
