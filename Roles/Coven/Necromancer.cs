@@ -1,3 +1,4 @@
+using TOHE.Modules;
 using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.Core;
 using TOHE.Roles.Crewmate;
@@ -27,8 +28,6 @@ internal class Necromancer : CovenManager
 
     public static PlayerControl Killer = null;
     private static bool IsRevenge = false;
-    private static int Timer = 0;
-    private static bool Success = false;
     private static float tempKillTimer = 0;
 
     private static readonly Dictionary<byte, List<CustomRoles>> UsedRoles = [];
@@ -53,7 +52,6 @@ internal class Necromancer : CovenManager
     public override void Init()
     {
         IsRevenge = false;
-        Success = false;
         Killer = null;
         tempKillTimer = 0;
         UsedRoles.Clear();
@@ -63,7 +61,6 @@ internal class Necromancer : CovenManager
     }
     public override void Add(byte playerId)
     {
-        Timer = RevengeTime.GetInt();
         UsedRoles[playerId] = [];
         OldAddons[playerId] = [];
     }
@@ -79,16 +76,18 @@ internal class Necromancer : CovenManager
         if (!HasNecronomicon(target)) return true;
         if ((killer.Is(CustomRoles.Retributionist) || killer.Is(CustomRoles.Nemesis)) && !killer.IsAlive()) return true;
 
-        _ = new LateTask(target.RpcRandomVentTeleport, 0.01f, "Random Vent Teleport - Necromancer");
+        _ = new LateTask(() =>
+        {
+            if (IsRevenge && Killer == killer && target.IsAlive()) target.RpcRandomVentTeleport();
+        }, 0.01f, "Random Vent Teleport - Necromancer");
 
-        Timer = RevengeTime.GetInt();
-        Countdown(Timer, target);
         IsRevenge = true;
+        Killer = killer;
         killer.SetKillCooldown();
         killer.Notify(GetString("NecromancerHide"), RevengeTime.GetFloat());
-        tempKillTimer = target.killTimer;
+        tempKillTimer = target.GetKillTimer();
         target.SetKillCooldown(time: 1f);
-        Killer = killer;
+        Countdown(RevengeTime.GetInt(), target, killer);
 
         return false;
     }
@@ -99,18 +98,18 @@ internal class Necromancer : CovenManager
         if (!IsRevenge) return true;
         else if (target == Killer)
         {
-            Success = true;
             _ = new LateTask(() =>
             {
                 killer.Notify(GetString("NecromancerSuccess"));
             }, target.Is(CustomRoles.Burst) ? Burst.BurstKillDelay.GetFloat() : 0f, "BurstKillCheck");
 
             killer.SetKillCooldown(KillCooldown.GetFloat() + tempKillTimer);
-            IsRevenge = false;
+            ResetRevenge();
             return true;
         }
         else
         {
+            ResetRevenge();
             killer.RpcMurderPlayer(killer);
             return false;
         }
@@ -268,14 +267,17 @@ internal class Necromancer : CovenManager
             }
         }
     }
-    private static void Countdown(int seconds, PlayerControl player)
+    private static void ResetRevenge()
     {
-        var killer = Killer;
-        if (Success || !player.IsAlive() || !killer.IsAlive())
+        IsRevenge = false;
+        Killer = null;
+    }
+    private static void Countdown(int seconds, PlayerControl player, PlayerControl killer)
+    {
+        if (!IsRevenge || Killer != killer) return;
+        if (!player.IsAlive() || !killer.IsAlive())
         {
-            Timer = RevengeTime.GetInt();
-            Success = false;
-            Killer = null;
+            ResetRevenge();
             return;
         }
         if (GameStates.IsMeeting && player.IsAlive())
@@ -286,19 +288,18 @@ internal class Necromancer : CovenManager
             player.Data.MarkDirty();
             Main.PlayerStates[player.PlayerId].SetDead();
             player.SetRealKiller(killer);
-            Killer = null;
+            ResetRevenge();
             return;
         }
         if (seconds <= 0)
         {
             player.RpcMurderPlayer(player);
             player.SetRealKiller(killer);
-            Killer = null;
+            ResetRevenge();
             return;
         }
-        player.Notify(string.Format(GetString("NecromancerRevenge"), seconds, Killer.GetRealName()), 1.1f);
-        Timer = seconds;
+        player.Notify(string.Format(GetString("NecromancerRevenge"), seconds, killer.GetRealName()), 1.1f);
 
-        _ = new LateTask(() => { Countdown(seconds - 1, player); }, 1.01f, "Necromancer Countdown");
+        _ = new LateTask(() => { Countdown(seconds - 1, player, killer); }, 1.01f, "Necromancer Countdown");
     }
 }

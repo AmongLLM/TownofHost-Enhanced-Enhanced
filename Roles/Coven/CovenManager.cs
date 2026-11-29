@@ -90,9 +90,12 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
             return option.GetBool();
         }
     }
+    private static bool CanHoldNecronomicon(PlayerControl player) =>
+        player.IsAlive() && !player.IsDisconnected() && (player.IsPlayerCoven() || player.IsNecromancerState());
+
     public static void GiveNecronomicon()
     {
-        var pcList = Main.AllAlivePlayerControls.Where(pc => pc.IsPlayerCoven() && pc.IsAlive()).ToList();
+        var pcList = Main.AllAlivePlayerControls.Where(CanHoldNecronomicon).ToList();
         if (pcList.Any())
         {
             byte rp = pcList.RandomElement().PlayerId;
@@ -115,7 +118,12 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
     }
     public static void CheckNecroVotes()
     {
-        if (necroVotes.Count < 1) return;
+        foreach (var vote in necroVotes.ToArray())
+        {
+            if (!CanHoldNecronomicon(GetPlayerById(vote.Value))) necroVotes.Remove(vote.Key);
+        }
+
+        if (necroVotes.Count == 0) return;
         if (necroVotes.Count == 1)
         {
             byte soloVote = necroVotes[necroVotes.Keys.First()];
@@ -146,11 +154,7 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
                 Logger.Info($"{GetPlayerById(currentResult).GetRealName()} has more votes than {GetPlayerById(lastResult).GetRealName()}", "Coven");
             }
         }
-        if (currentResult == byte.MinValue && !necroVotes.ContainsKey(byte.MinValue))
-        {
-            Logger.Info($"currentResult == byte.MinValue, return", "Coven");
-        }
-        else if (voteCount.ContainsKey(lastResult) && voteCount[currentResult] == voteCount[lastResult] && currentResult != lastResult)
+        if (voteCount.ContainsKey(lastResult) && voteCount[currentResult] == voteCount[lastResult] && currentResult != lastResult)
         {
             Logger.Info($"{GetPlayerById(currentResult).GetRealName()} and {GetPlayerById(lastResult).GetRealName()} had equal Necronomicon votes, not changing Necronomicon", "Coven");
         }
@@ -164,7 +168,7 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
 
     public static void NecronomiconCheck()
     {
-        if (necroHolder == byte.MaxValue || !GetPlayerById(necroHolder).IsAlive() || !GetPlayerById(necroHolder).IsPlayerCoven())
+        if (!CanHoldNecronomicon(GetPlayerById(necroHolder)))
         {
             GiveNecronomicon();
         }

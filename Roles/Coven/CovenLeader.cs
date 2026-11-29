@@ -20,8 +20,7 @@ internal class CovenLeader : CovenManager
     private static OptionItem RetrainCooldown;
     public static OptionItem MaxRetrains;
 
-    public static readonly HashSet<byte> List = [];
-    public static readonly Dictionary<byte, CustomRoles> retrainPlayer = [];
+    public static readonly Dictionary<byte, (byte LeaderId, CustomRoles Role)> retrainPlayer = [];
 
     public override void SetupCustomOption()
     {
@@ -34,20 +33,14 @@ internal class CovenLeader : CovenManager
     public override void Init()
     {
         retrainPlayer.Clear();
-        List.Clear();
     }
     public override void Add(byte playerId)
     {
-        List.Add(playerId);
         AbilityLimit = MaxRetrains.GetInt();
         GetPlayerById(playerId)?.AddDoubleTrigger();
     }
-    public override void Remove(byte playerId)
-    {
-        List.Remove(playerId);
-    }
     public override bool CanUseKillButton(PlayerControl pc) => true;
-    public override void SetKillCooldown(byte id) => RetrainCooldown.GetFloat();
+    public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = RetrainCooldown.GetFloat();
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (killer == null || target == null) return false;
@@ -63,7 +56,8 @@ internal class CovenLeader : CovenManager
     }
     private void Retrain(PlayerControl killer, PlayerControl target)
     {
-        if (AbilityLimit <= 0)
+        var pendingOffers = retrainPlayer.Count(offer => offer.Value.LeaderId == killer.PlayerId && offer.Key != target.PlayerId && GetPlayerById(offer.Key).IsAlive());
+        if (AbilityLimit <= pendingOffers)
         {
             killer.Notify(GetString("CovenLeaderNoRetrain"));
             return;
@@ -80,33 +74,61 @@ internal class CovenLeader : CovenManager
         }
 
         var roleList = CustomRolesHelper.AllRoles.Where(role => (role.IsCoven() && (role.IsEnable() && !role.RoleExist(countDead: true)))).ToList();
-        retrainPlayer[target.PlayerId] = roleList.RandomElement();
+        var selectedRole = roleList.RandomElement();
         // if every enabled coven role is already in the game then use one of them anyways
-        if (retrainPlayer[target.PlayerId] == CustomRoles.Crewmate || retrainPlayer[target.PlayerId] == CustomRoles.CrewmateTOHE)
-            retrainPlayer[target.PlayerId] = CustomRolesHelper.AllRoles.Where(role => (role.IsCoven() && (role.IsEnable()))).ToList().RandomElement();
+        if (selectedRole == CustomRoles.Crewmate || selectedRole == CustomRoles.CrewmateTOHE)
+            selectedRole = CustomRolesHelper.AllRoles.Where(role => (role.IsCoven() && (role.IsEnable()))).ToList().RandomElement();
         killer.ResetKillCooldown();
         killer.SetKillCooldown();
         if (IsHelper(killer, target))
         {
-            Logger.Info($"Coven Leader directly Retraining [{target.PlayerId}]{target.GetNameWithRole()} => {retrainPlayer[target.PlayerId]}", "CovenLeader");
-            target.Notify(string.Format(GetString("CovenLeaderRetrainInGameNotif"), CustomRoles.CovenLeader.ToColoredString(), retrainPlayer[target.PlayerId].ToColoredString()));
-            killer.Notify(string.Format(GetString("CovenLeaderRetrainInGame"), target.GetRealName(), retrainPlayer[target.PlayerId].ToColoredString()));
+            Logger.Info($"Coven Leader directly Retraining [{target.PlayerId}]{target.GetNameWithRole()} => {selectedRole}", "CovenLeader");
+            target.Notify(string.Format(GetString("CovenLeaderRetrainInGameNotif"), CustomRoles.CovenLeader.ToColoredString(), selectedRole.ToColoredString()));
+            killer.Notify(string.Format(GetString("CovenLeaderRetrainInGame"), target.GetRealName(), selectedRole.ToColoredString()));
             target.GetRoleClass()?.OnRemove(target.PlayerId);
-            target.RpcChangeRoleBasis(retrainPlayer[target.PlayerId]);
-            target.RpcSetCustomRole(retrainPlayer[target.PlayerId]);
+            target.RpcChangeRoleBasis(selectedRole);
+            target.RpcSetCustomRole(selectedRole);
             target.GetRoleClass()?.OnAdd(target.PlayerId);
             retrainPlayer.Remove(target.PlayerId);
             AbilityLimit--;
             return;
         }
+        retrainPlayer[target.PlayerId] = (killer.PlayerId, selectedRole);
         killer.Notify(GetString("CovenLeaderRetrain"));
     }
     public override void OnMeetingHudStart(PlayerControl pc)
     {
-        foreach (byte cov in retrainPlayer.Keys)
+        if (!pc.IsAlive()) return;
+        foreach (var offer in retrainPlayer.Where(offer => offer.Value.LeaderId == pc.PlayerId))
         {
-            SendMessage(string.Format(GetString("RetrainNotification"), CustomRoles.CovenLeader.ToColoredString(), retrainPlayer[cov].ToColoredString()), cov);
+            SendMessage(string.Format(GetString("RetrainNotification"), CustomRoles.CovenLeader.ToColoredString(), offer.Value.Role.ToColoredString()), offer.Key);
         }
+    }
+
+    public static bool HandleRetrainVote(PlayerControl voter, bool accept)
+    {
+        if (!retrainPlayer.Remove(voter.PlayerId, out var offer)) return false;
+        var leader = GetPlayerById(offer.LeaderId);
+        if (!leader.IsAlive() || leader.GetRoleClass() is not CovenLeader leaderRole) return false;
+
+        if (accept)
+        {
+            Logger.Info($"Coven Leader Retraining [{voter.PlayerId}]{voter.GetNameWithRole()} => {offer.Role}", "CastVotePatch");
+            voter.GetRoleClass()?.OnRemove(voter.PlayerId);
+            voter.RpcChangeRoleBasis(offer.Role);
+            voter.RpcSetCustomRole(offer.Role);
+            voter.GetRoleClass()?.OnAdd(voter.PlayerId);
+            if (leader.GetBetrayalAddon() != CustomRoles.NotAssigned) voter.RpcSetCustomRole(leader.GetBetrayalAddon());
+            leaderRole.AbilityLimit--;
+            SendMessage(string.Format(GetString("CovenLeaderAcceptRetrain"), offer.Role.ToColoredString()), leader.PlayerId);
+            SendMessage(string.Format(GetString("RetrainAcceptOffer"), CustomRoles.CovenLeader.ToColoredString(), offer.Role.ToColoredString()), voter.PlayerId);
+        }
+        else
+        {
+            SendMessage(string.Format(GetString("CovenLeaderDeclineRetrain"), offer.Role.ToColoredString()), leader.PlayerId);
+            SendMessage(string.Format(GetString("RetrainDeclineOffer"), CustomRoles.CovenLeader.ToColoredString()), voter.PlayerId);
+        }
+        return true;
     }
 
     public override void SetAbilityButtonText(HudManager hud, byte playerId)

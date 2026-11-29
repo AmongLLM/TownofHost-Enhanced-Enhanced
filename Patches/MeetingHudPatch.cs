@@ -662,40 +662,9 @@ class CastVotePatch
             }
         }
 
-        // Coven Leader Retraining (idk how to use judge button to vote for retraining, so just use normal vote)
-        if (CustomRoles.CovenLeader.RoleExist() && target == voter && CovenLeader.retrainPlayer.ContainsKey(voter.PlayerId))
+        // Coven Leader Retraining uses a self-vote to accept and another vote to decline.
+        if (CovenLeader.HandleRetrainVote(voter, target == voter))
         {
-            PlayerControl CL = CustomRoles.CovenLeader.GetPlayerListByRole().First();
-
-            Logger.Info($"Coven Leader Retraining [{voter.PlayerId}]{voter.GetNameWithRole()} => {CovenLeader.retrainPlayer[voter.PlayerId]}", "CastVotePatch");
-            voter.GetRoleClass()?.OnRemove(voter.PlayerId);
-            voter.RpcChangeRoleBasis(CovenLeader.retrainPlayer[voter.PlayerId]);
-            voter.RpcSetCustomRole(CovenLeader.retrainPlayer[voter.PlayerId]);
-            voter.GetRoleClass()?.OnAdd(voter.PlayerId);
-            if (CL.GetBetrayalAddon() != CustomRoles.NotAssigned) voter.RpcSetCustomRole(CL.GetBetrayalAddon());
-            SendMessage(string.Format(GetString("CovenLeaderAcceptRetrain"), CustomRoles.CovenLeader.ToColoredString(), CovenLeader.retrainPlayer[voter.PlayerId].ToColoredString()), CL.PlayerId);
-            SendMessage(string.Format(GetString("RetrainAcceptOffer"), CustomRoles.CovenLeader.ToColoredString(), CovenLeader.retrainPlayer[voter.PlayerId].ToColoredString()), voter.PlayerId);
-
-            CovenLeader.retrainPlayer.Clear();
-
-            if (CovenLeader.List.Any())
-                foreach (var covenLeaderId in CovenLeader.List)
-                {
-                    var covenLeader = covenLeaderId.GetPlayer();
-                    if (covenLeader == null) continue;
-                    var CLClass = covenLeader.GetRoleClass();
-                    CLClass.AbilityLimit--;
-                }
-
-            __instance.RpcClearVoteDelay(voter.GetClientId());
-            return false;
-        }
-        else if (CustomRoles.CovenLeader.RoleExist() && target != voter && CovenLeader.retrainPlayer.ContainsKey(voter.PlayerId) && CovenLeader.retrainPlayer[voter.PlayerId].IsCoven())
-        {
-            PlayerControl CL = CustomRoles.CovenLeader.GetPlayerListByRole().First();
-            SendMessage(string.Format(GetString("CovenLeaderDeclineRetrain"), CovenLeader.retrainPlayer[voter.PlayerId].ToColoredString()), CL.PlayerId);
-            SendMessage(string.Format(GetString("RetrainDeclineOffer"), CustomRoles.CovenLeader.ToColoredString()), voter.PlayerId);
-            CovenLeader.retrainPlayer.Clear();
             __instance.RpcClearVoteDelay(voter.GetClientId());
             return false;
         }
