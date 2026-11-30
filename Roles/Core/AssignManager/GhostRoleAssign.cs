@@ -1,5 +1,4 @@
 ﻿using Hazel;
-using System.Text;
 using TOHE.Modules.ChatManager;
 
 namespace TOHE.Roles.Core.AssignManager;
@@ -170,21 +169,12 @@ public static class GhostRoleAssign
             if (Options.SendRoleDescriptionFirstMeeting.GetBool())
             {
                 var host = PlayerControl.LocalPlayer;
-                var lp = __instance;
-                var sb = new StringBuilder();
-                var conf = new StringBuilder();
                 var role = __instance.GetCustomRole();
-                var rlHex = Utils.GetRoleColorCode(role);
-                sb.Append(Utils.GetRoleTitle(role) + lp.GetRoleInfo(true));
-                if (Options.CustomRoleSpawnChances.TryGetValue(role, out var opt))
-                    Utils.ShowChildrenSettings(Options.CustomRoleSpawnChances[role], ref conf);
-                var cleared = conf.ToString();
-                conf.Clear().Append($"<size={ChatCommands.Csize}>" + $"<color={rlHex}>{Translator.GetString(role.ToString())} {Translator.GetString("Settings:")}</color>\n" + cleared + "</size>");
-
+                var description = role.GetRoleTitle() + __instance.GetRoleInfo(true);
                 string heading = Utils.ColorString(Utils.GetRoleColor(role), Translator.GetString("GhostTransformTitle"));
-                ChatManager.SendSystem(host, sb.ToString(), __instance.PlayerId, heading);
-                ChatManager.SendSystem(host, conf.ToString(), __instance.PlayerId, heading);
-
+                ChatManager.SendSystem(host, description, __instance.PlayerId, heading);
+                if (ChatCommands.GetRoleSettingsMessage(role) is { } settings)
+                    ChatManager.SendSystem(host, settings.Text, __instance.PlayerId, settings.Title);
             }
 
         }, 0.1f, $"SetGuardianAngel for playerId: {__instance.PlayerId}");
