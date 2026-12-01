@@ -14,7 +14,7 @@ public static class CustomSoundsManager
     // These IDs are also the embedded resource names and the keys in the local settings file.
     internal static readonly string[] EffectIds =
     [
-        "AWP", "Bet", "Bite", "Boom", "Clothe", "Congrats", "Curse", "Dove", "Eat",
+        "AWP", "Bet", "Bite", "BlastOff", "Boom", "Clothe", "Congrats", "Curse", "Dove", "Eat",
         "FlashBang", "Gunfire", "Gunload", "Line", "MarioCoin", "MarioJump", "Oiiai",
         "Onichian", "Shield", "Teleport"
     ];
