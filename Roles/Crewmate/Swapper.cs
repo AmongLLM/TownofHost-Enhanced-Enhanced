@@ -281,6 +281,11 @@ internal class Swapper : RoleBase
         }
 
         if (target1 == null || target2 == null || !target1.IsAlive() || !target2.IsAlive()) return;
+        if (target1.PlayerId == target2.PlayerId)
+        {
+            ResultSent.Add(pid);
+            return;
+        }
 
         List<byte> templist = [];
 

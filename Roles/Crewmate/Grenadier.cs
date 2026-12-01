@@ -71,7 +71,8 @@ internal class Grenadier : RoleBase
             (player.GetCustomRole().IsNeutral() && GrenadierCanAffectNeutral.GetBool()) ||
             (player.GetCustomRole().IsCoven() && GrenadierCanAffectCoven.GetBool()))
             )
-            || (MadGrenadierBlinding.Any() && !player.GetCustomRole().IsImpostorTeam() && !player.Is(CustomRoles.Madmate)))
+            || (MadGrenadierBlinding.Keys.Any(id => id.GetPlayer().Is(CustomRoles.Madmate)) && !player.GetCustomRole().IsImpostorTeam() && !player.Is(CustomRoles.Madmate))
+            || (MadGrenadierBlinding.Keys.Any(id => id.GetPlayer().Is(CustomRoles.Enchanted) && !id.GetPlayer().Is(CustomRoles.Madmate)) && !player.IsPlayerCovenTeam()))
         {
             opt.SetVision(false);
             opt.SetFloat(FloatOptionNames.CrewLightMod, GrenadierCauseVision.GetFloat());
@@ -112,7 +113,7 @@ internal class Grenadier : RoleBase
                 MadGrenadierBlinding.Remove(pc.PlayerId);
                 MadGrenadierBlinding.Add(pc.PlayerId, GetTimeStamp());
                 Main.AllPlayerControls.Where(x => x.IsModded())
-                    .Where(x => !x.GetCustomRole().IsCoven() && !x.Is(CustomRoles.Enchanted))
+                    .Where(x => !x.IsPlayerCovenTeam())
                     .Do(x => x.RPCPlayCustomSound("FlashBang"));
             }
             else

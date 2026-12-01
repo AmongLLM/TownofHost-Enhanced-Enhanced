@@ -87,25 +87,29 @@ internal class Psychic : RoleBase
     {
         if (!_Player.IsAlive() || !AmongUsClient.Instance.AmHost) return;
 
-        List<PlayerControl> BadListPc = Main.AllAlivePlayerControls.Where(x => !Illusionist.IsCovIllusioned(x.PlayerId) &&
-        Illusionist.IsNonCovIllusioned(x.PlayerId) ||
-        (x.Is(Custom_Team.Impostor) && !x.Is(CustomRoles.Trickster) && !x.Is(CustomRoles.Admired)) ||
-        x.IsAnySubRole(x => x.IsConverted()) ||
-        (x.GetCustomRole().IsCrewKiller() && CkshowEvil.GetBool()) ||
-        (x.GetCustomRole().IsNE() && NEshowEvil.GetBool()) ||
-        (x.GetCustomRole().IsNC() && NCshowEvil.GetBool()) ||
-        (x.GetCustomRole().IsNB() && NBshowEvil.GetBool()) ||
-        (x.GetCustomRole().IsNK() && NKshowEvil.GetBool()) ||
-        (x.GetCustomRole().IsNA() && NAshowEvil.GetBool()) ||
-        (x.GetCustomRole().IsCoven() && CovshowEvil.GetBool())
-        ).ToList();
+        List<PlayerControl> BadListPc = Main.AllAlivePlayerControls.Where(x =>
+            x.PlayerId != _Player.PlayerId && !Illusionist.IsCovIllusioned(x.PlayerId) &&
+            (Illusionist.IsNonCovIllusioned(x.PlayerId) ||
+             (x.Is(Custom_Team.Impostor) && !x.Is(CustomRoles.Trickster) && !x.Is(CustomRoles.Admired)) ||
+             x.IsAnySubRole(role => role.IsConverted()) ||
+             (x.GetCustomRole().IsCrewKiller() && CkshowEvil.GetBool()) ||
+             (x.GetCustomRole().IsNE() && NEshowEvil.GetBool()) ||
+             (x.GetCustomRole().IsNC() && NCshowEvil.GetBool()) ||
+             (x.GetCustomRole().IsNB() && NBshowEvil.GetBool()) ||
+             (x.GetCustomRole().IsNK() && NKshowEvil.GetBool()) ||
+             (x.GetCustomRole().IsNA() && NAshowEvil.GetBool()) ||
+             (x.GetCustomRole().IsCoven() && CovshowEvil.GetBool()))).ToList();
 
         var randomBadPlayer = BadListPc.RandomElement();
         List<byte> AllList = [];
-        Main.AllAlivePlayerControls.Where(x => randomBadPlayer.PlayerId != x.PlayerId && x.PlayerId != _Player.PlayerId).Do(x => AllList.Add(x.PlayerId));
+        Main.AllAlivePlayerControls.Where(x => (randomBadPlayer == null || randomBadPlayer.PlayerId != x.PlayerId) && x.PlayerId != _Player.PlayerId).Do(x => AllList.Add(x.PlayerId));
 
-        int CountRed = CanSeeNum.GetInt() - 1;
-        RedPlayer.Add(randomBadPlayer.PlayerId);
+        int CountRed = CanSeeNum.GetInt();
+        if (randomBadPlayer != null)
+        {
+            RedPlayer.Add(randomBadPlayer.PlayerId);
+            CountRed--;
+        }
 
         for (int i = 0; i < CountRed; i++)
         {

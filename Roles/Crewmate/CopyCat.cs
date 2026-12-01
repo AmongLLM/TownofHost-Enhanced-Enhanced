@@ -149,20 +149,14 @@ internal class CopyCat : RoleBase
             }
             if (CopyTeamChangingAddon.GetBool())
             {
-                /*
                 if (target.Is(CustomRoles.Madmate) || target.Is(CustomRoles.Rascal)) killer.RpcSetCustomRole(CustomRoles.Madmate, checkAddons: false);
                 if (target.Is(CustomRoles.Charmed)) killer.RpcSetCustomRole(CustomRoles.Charmed, checkAddons: false);
                 if (target.Is(CustomRoles.Infected)) killer.RpcSetCustomRole(CustomRoles.Infected, checkAddons: false);
                 if (target.Is(CustomRoles.Recruit)) killer.RpcSetCustomRole(CustomRoles.Recruit, checkAddons: false);
                 if (target.Is(CustomRoles.Contagious)) killer.RpcSetCustomRole(CustomRoles.Contagious, checkAddons: false);
                 if (target.Is(CustomRoles.Soulless)) killer.RpcSetCustomRole(CustomRoles.Soulless, checkAddons: false);
+                if (target.Is(CustomRoles.Admired)) killer.RpcSetCustomRole(CustomRoles.Admired, checkAddons: false);
                 if (target.Is(CustomRoles.Enchanted)) killer.RpcSetCustomRole(CustomRoles.Enchanted, checkAddons: false);
-                */
-                var addon = target.GetBetrayalAddon(true);
-                if (killer.CanBeRecruitedBy(target))
-                {
-                    killer.RpcSetCustomRole(addon, checkAddons: false);
-                }
             }
             killer.RpcGuardAndKill(killer);
             killer.Notify(string.Format(GetString("CopyCatRoleChange"), Utils.GetRoleName(role)));

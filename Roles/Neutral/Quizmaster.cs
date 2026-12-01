@@ -1,5 +1,6 @@
 ﻿using AmongUs.GameOptions;
 using Hazel;
+using InnerNet;
 using System;
 using System.Reflection;
 using TOHE.Modules;
@@ -63,7 +64,7 @@ internal class Quizmaster : RoleBase
             .SetParent(CustomRoleSpawnChances[CustomRoles.Quizmaster]);
         CanKillAfterMarkOpt = BooleanOptionItem.Create(Id + 12, "QuizmasterSettings.CanKillAfterMark", false, tab, false)
             .SetParent(CustomRoleSpawnChances[CustomRoles.Quizmaster]);
-        HasImpostorVision = BooleanOptionItem.Create(Id + 13, GeneralOption.ImpostorVision, true, tab, false)
+        HasImpostorVision = BooleanOptionItem.Create(Id + 16, GeneralOption.ImpostorVision, true, tab, false)
             .SetParent(CustomRoleSpawnChances[CustomRoles.Quizmaster]);
         CanGiveQuestionsAboutPastGames = BooleanOptionItem.Create(Id + 14, "QuizmasterSettings.CanGiveQuestionsAboutPastGames", false, tab, false)
            .SetParent(CustomRoleSpawnChances[CustomRoles.Quizmaster]);
@@ -102,6 +103,7 @@ internal class Quizmaster : RoleBase
     public void SendRPC(byte targetId)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
+        writer.WriteNetObject(_Player);
         writer.Write(targetId);
         CustomRpcTransport.Finish(writer);
         
@@ -554,10 +556,10 @@ class DeathReasonQuestion : QuizQuestionBase
         }
         else if (QuizmasterQuestionType == QuizmasterQuestionType.PlrDeathKillerFactionQuestion)
         {
-            PossibleAnswers.Add(GetString("QuizmasterAnswers.Impostor"));
-            PossibleAnswers.Add(GetString("QuizmasterAnswers.Crewmate"));
-            PossibleAnswers.Add(GetString("QuizmasterAnswers.Neutral"));
-            PossibleAnswers.Add(GetString("QuizmasterAnswers.Coven"));
+            PossibleAnswers.Add("Impostor");
+            PossibleAnswers.Add("Crewmate");
+            PossibleAnswers.Add("Neutral");
+            PossibleAnswers.Add("Coven");
         }
 
         chosenPlayer = Main.AllPlayerControls[rnd.Next(Main.AllPlayerControls.Length)];
@@ -590,12 +592,12 @@ class DeathReasonQuestion : QuizQuestionBase
         PossibleAnswers.Remove(Answer);
         for (int numOfQuestionsDone = 0; numOfQuestionsDone < 3; numOfQuestionsDone++)
         {
-            var prefix = "";
+            var prefix = QuizmasterQuestionType == QuizmasterQuestionType.PlrDeathKillerFactionQuestion ? "QuizmasterAnswers." : "";
             if (numOfQuestionsDone == positionForRightAnswer)
             {
                 AnswerLetter = new List<string> { "A", "B", "C" }[positionForRightAnswer];
                 if (Answer == "None") prefix = "Quizmaster.";
-                if (prefix != "")
+                if (prefix != "" && QuizmasterQuestionType != QuizmasterQuestionType.PlrDeathKillerFactionQuestion)
                     Answer = GetString(prefix + Answer);
                 Answers.Add(prefix + Answer);
             }
@@ -603,7 +605,7 @@ class DeathReasonQuestion : QuizQuestionBase
             {
                 string thatAnswer = PossibleAnswers[rnd.Next(0, PossibleAnswers.Count)];
                 if (thatAnswer == "None") prefix = "Quizmaster.";
-                if (prefix != "")
+                if (prefix != "" && QuizmasterQuestionType != QuizmasterQuestionType.PlrDeathKillerFactionQuestion)
                     thatAnswer = GetString(prefix + thatAnswer);
                 Answers.Add(prefix + thatAnswer);
                 PossibleAnswers.Remove(thatAnswer);

@@ -101,12 +101,6 @@ internal class Admirer : RoleBase
         var addon = killer.GetBetrayalAddon(true);
         if (CanBeAdmired(target, killer))
         {
-            if (KnowTargetRole.GetBool())
-            {
-                AdmiredList[killer.PlayerId].Add(target.PlayerId);
-                SendRPC(killer.PlayerId, target.PlayerId); //Sync playerId list
-            }
-
             if (target.CanBeRecruitedBy(killer))
             {
                 Logger.Info("Set converted: " + target.GetNameWithRole().RemoveHtmlTags() + " to " + addon.ToString(), "Admirer Assign");

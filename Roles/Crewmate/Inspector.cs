@@ -239,31 +239,24 @@ internal class Inspector : RoleBase
                 }
                 else
                 {
-                    if
-                   (
-                       (
-                       ((target1.IsPlayerCoven() || target1.Is(CustomRoles.Enchanted) || Illusionist.IsNonCovIllusioned(target1.PlayerId)))
-                       && (target2.IsPlayerCoven() || target2.Is(CustomRoles.Enchanted) || Illusionist.IsNonCovIllusioned(target2.PlayerId))
-                       )
-                       ||
-                       (
-                       (Illusionist.IsCovIllusioned(target1.PlayerId) || (target1.GetCustomRole().IsCrewmateTeamV2() && (target1.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target1.GetCustomSubRoles().Count == 0)) || target1.Is(CustomRoles.Admired))
-                       &&
-                       (Illusionist.IsCovIllusioned(target2.PlayerId) || (target2.GetCustomRole().IsCrewmateTeamV2() && (target2.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target2.GetCustomSubRoles().Count == 0)) || target2.Is(CustomRoles.Admired))
-                       )
-                       ||
-                       (
-                       (target1.GetCustomRole().IsImpostorTeamV2() || target1.IsAnySubRole(role => role.IsImpostorTeamV2())) && !target1.Is(CustomRoles.Admired)
-                       &&
-                       (target2.GetCustomRole().IsImpostorTeamV2() || target2.IsAnySubRole(role => role.IsImpostorTeamV2()) && !target2.Is(CustomRoles.Admired))
-                       )
-                       ||
-                       (
-                       (target1.GetCustomRole().IsNeutralTeamV2() || target1.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target1.Is(CustomRoles.Admired)
-                       &&
-                       (target2.GetCustomRole().IsNeutralTeamV2() || target2.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target2.Is(CustomRoles.Admired)
-                       )
-                   )
+                    bool target1CovIllusion = Illusionist.IsCovIllusioned(target1.PlayerId);
+                    bool target2CovIllusion = Illusionist.IsCovIllusioned(target2.PlayerId);
+                    bool target1NonCovIllusion = Illusionist.IsNonCovIllusioned(target1.PlayerId);
+                    bool target2NonCovIllusion = Illusionist.IsNonCovIllusioned(target2.PlayerId);
+                    bool noIllusions = !target1CovIllusion && !target2CovIllusion && !target1NonCovIllusion && !target2NonCovIllusion;
+
+                    if (
+                        ((target1NonCovIllusion || (!target1CovIllusion && target1.IsPlayerCovenTeam())) &&
+                         (target2NonCovIllusion || (!target2CovIllusion && target2.IsPlayerCovenTeam()))) ||
+                        ((target1CovIllusion || (!target1NonCovIllusion && ((target1.GetCustomRole().IsCrewmateTeamV2() && (target1.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target1.GetCustomSubRoles().Count == 0)) || target1.Is(CustomRoles.Admired)))) &&
+                         (target2CovIllusion || (!target2NonCovIllusion && ((target2.GetCustomRole().IsCrewmateTeamV2() && (target2.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target2.GetCustomSubRoles().Count == 0)) || target2.Is(CustomRoles.Admired))))) ||
+                        (noIllusions && !target1.IsPlayerCovenTeam() && !target2.IsPlayerCovenTeam() &&
+                         (target1.GetCustomRole().IsImpostorTeamV2() || target1.IsAnySubRole(role => role.IsImpostorTeamV2())) && !target1.Is(CustomRoles.Admired) &&
+                         (target2.GetCustomRole().IsImpostorTeamV2() || target2.IsAnySubRole(role => role.IsImpostorTeamV2()) && !target2.Is(CustomRoles.Admired))) ||
+                        (noIllusions && !target1.IsPlayerCovenTeam() && !target2.IsPlayerCovenTeam() &&
+                         (target1.GetCustomRole().IsNeutralTeamV2() || target1.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target1.Is(CustomRoles.Admired) &&
+                         (target2.GetCustomRole().IsNeutralTeamV2() || target2.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target2.Is(CustomRoles.Admired))
+                    )
                     {
                         _ = new LateTask(() =>
                         {
@@ -302,12 +295,16 @@ internal class Inspector : RoleBase
                         if (InspectCheckRevealTargetTeam.GetBool() && pc.AllTasksCompleted())
                         {
                             string roleT1 = "", roleT2 = "";
-                            if (target1.Is(CustomRoles.Admired)) roleT1 = "Crewmate";
+                            if (target1CovIllusion) roleT1 = "Crewmate";
+                            else if (target1NonCovIllusion || target1.IsPlayerCovenTeam()) roleT1 = "Coven";
+                            else if (target1.Is(CustomRoles.Admired)) roleT1 = "Crewmate";
                             else if (target1.GetCustomRole().IsImpostorTeamV2() || target1.IsAnySubRole(role => role.IsImpostorTeamV2())) roleT1 = "Impostor";
                             else if (target1.GetCustomRole().IsNeutralTeamV2() || target1.IsAnySubRole(role => role.IsNeutralTeamV2())) roleT1 = "Neutral";
                             else if (target1.GetCustomRole().IsCrewmateTeamV2() && (target1.GetCustomSubRoles().Any(role => role.IsCrewmateTeamV2()) || (target1.GetCustomSubRoles().Count == 0))) roleT1 = "Crewmate";
 
-                            if (target2.Is(CustomRoles.Admired)) roleT2 = "Crewmate";
+                            if (target2CovIllusion) roleT2 = "Crewmate";
+                            else if (target2NonCovIllusion || target2.IsPlayerCovenTeam()) roleT2 = "Coven";
+                            else if (target2.Is(CustomRoles.Admired)) roleT2 = "Crewmate";
                             else if (target2.GetCustomRole().IsImpostorTeamV2() || target2.IsAnySubRole(role => role.IsImpostorTeamV2())) roleT2 = "Impostor";
                             else if (target2.GetCustomRole().IsNeutralTeamV2() || target2.IsAnySubRole(role => role.IsNeutralTeamV2())) roleT2 = "Neutral";
                             else if ((target2.GetCustomRole().IsCrewmateTeamV2() && (target2.GetCustomSubRoles().Any(role => role.IsCrewmateTeamV2()) || target2.GetCustomSubRoles().Count == 0))) roleT2 = "Crewmate";
