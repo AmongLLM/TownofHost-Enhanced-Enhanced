@@ -1,5 +1,6 @@
 using Hazel;
 using InnerNet;
+using TOHE.Roles.Core;
 using static TOHE.Options;
 using static TOHE.Translator;
 using static TOHE.Utils;
@@ -78,7 +79,7 @@ internal class VoodooMaster : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsDoll(_Player.PlayerId, target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsDoll(_Player.PlayerId, target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.VoodooMaster), "✂");
         }
@@ -89,8 +90,19 @@ internal class VoodooMaster : CovenManager
     {
         if (master == null || !Dolls.TryGetValue(master.PlayerId, out var dolls)) return null;
         return dolls.Select(id => GetPlayerById(id))
-            .Where(player => player != null && player.Data != null && !player.Data.Disconnected && !player.IsDisconnected() && player.IsAlive())
+            .Where(player => player != null && player != master && player.Data != null && !player.Data.Disconnected && !player.IsDisconnected() && player.IsAlive())
             .ToList().RandomElement();
+    }
+    internal static PlayerControl RedirectMeetingEffect(PlayerControl target)
+    {
+        if (target == null || target.GetRoleClass() is not VoodooMaster master) return target;
+        var doll = GetRandomLiveDoll(target);
+        if (doll == null) return target;
+
+        RemoveDoll(target.PlayerId, doll.PlayerId);
+        master.SendRPC(1, doll.PlayerId);
+        SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), target.PlayerId);
+        return doll;
     }
 
     public override bool ForcedCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
@@ -104,7 +116,7 @@ internal class VoodooMaster : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.GetCustomRole().IsCovenTeam())
+                if (target.IsPlayerCovenTeam())
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -117,7 +129,7 @@ internal class VoodooMaster : CovenManager
     private void SetDoll(PlayerControl killer, PlayerControl target)
     {
         if (IsDoll(killer.PlayerId, target.PlayerId)) return;
-        if (AbilityLimit > 0 && (!target.GetCustomRole().IsCovenTeam() || (target.GetCustomRole().IsCovenTeam() && CanDollCoven.GetBool())))
+        if (AbilityLimit > 0 && (!target.IsPlayerCovenTeam() || CanDollCoven.GetBool()))
         {
             Dolls[killer.PlayerId].Add(target.PlayerId);
             AbilityLimit--;
@@ -134,13 +146,13 @@ internal class VoodooMaster : CovenManager
                 ReportDeadBodyPatch.CanReport[target.PlayerId] = false;
             }
         }
-        else if (target.GetCustomRole().IsCovenTeam() && CanDollCoven.GetBool()) killer.Notify(GetString("VoodooMasterNoDollCoven"));
+        else if (target.IsPlayerCovenTeam() && !CanDollCoven.GetBool()) killer.Notify(GetString("VoodooMasterNoDollCoven"));
         else killer.Notify(GetString("VoodooMasterNoDollsLeft"));
     }
     public override bool OnCheckMurderAsTarget(PlayerControl killer, PlayerControl target)
     {
         if (Dolls[_Player.PlayerId].Count < 1) return true;
-        if (killer.GetCustomRole().IsCovenTeam()) return true;
+        if (killer.IsPlayerCovenTeam()) return true;
 
         PlayerControl ChoosenTarget = GetRandomLiveDoll(target);
         if (ChoosenTarget == null) return true;
@@ -185,11 +197,11 @@ internal class VoodooMaster : CovenManager
     {
         if (!IsDoll(_Player.PlayerId, target.PlayerId)) return false;
         if (!HasNecronomicon(_Player)) return false;
-        if (!killer.GetCustomRole().IsCovenTeam() || (killer.GetCustomRole().IsCovenTeam() && NecroAbilityCanKillCov.GetBool()))
+        if (!killer.IsPlayerCovenTeam() || NecroAbilityCanKillCov.GetBool())
         {
             killer.SetDeathReason(PlayerState.DeathReason.Sacrifice);
-            killer.RpcMurderPlayer(killer);
             killer.SetRealKiller(target);
+            killer.RpcMurderPlayer(killer);
         }
         return false;
     }

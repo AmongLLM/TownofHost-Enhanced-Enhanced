@@ -67,7 +67,7 @@ internal class Poisoner : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.GetCustomRole().IsCovenTeam())
+                if (target.IsPlayerCovenTeam())
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -120,8 +120,8 @@ internal class Poisoner : CovenManager
         if (target.IsAlive() && !target.IsTransformedNeutralApocalypse())
         {
             target.SetDeathReason(PlayerState.DeathReason.Poison);
-            target.RpcMurderPlayer(target);
             target.SetRealKiller(poisoner);
+            target.RpcMurderPlayer(target);
             Logger.Info($"{target.GetRealName()} Died by Poison", "Poisoner");
             if (!isButton && poisoner.IsAlive())
             {
@@ -160,26 +160,18 @@ internal class Poisoner : CovenManager
         }
         return false;
     }
-    public override bool CheckMurderOnOthersTarget(PlayerControl pc, PlayerControl _)  // Target of Pursuer attempt to murder someone
+    internal static bool TryConsumeRoleblock(PlayerControl player)
     {
-        if (pc == null) return false;
-        if (IsRoleblocked(pc.PlayerId))
-        {
-            if (pc.GetCustomRole() is
-                CustomRoles.SerialKiller or
-                CustomRoles.Pursuer or
-                CustomRoles.Deputy or
-                CustomRoles.Deceiver or
-                CustomRoles.Poisoner)
-                return false;
+        if (!AmongUsClient.Instance.AmHost || player == null || player.GetCustomRole() is
+            CustomRoles.SerialKiller or CustomRoles.Pursuer or CustomRoles.Deputy or CustomRoles.Deceiver or CustomRoles.Poisoner)
+            return false;
 
-            pc.ResetKillCooldown();
-            pc.SetKillCooldown();
+        bool consumed = false;
+        foreach (var blocked in RoleblockedPlayers.Values)
+            consumed |= blocked.RemoveAll(id => id == player.PlayerId) > 0;
 
-            Logger.Info($"{pc.GetRealName()} fail ability because roleblocked", "Poisoner");
-            return true;
-        }
-        return false;
+        if (consumed) Logger.Info($"{player.GetRealName()} failed an ability because roleblocked", "Poisoner");
+        return consumed;
     }
     public override void SetAbilityButtonText(HudManager hud, byte playerId)
     {

@@ -73,16 +73,20 @@ internal class Illusionist : CovenManager
     {
         if (killer.CheckDoubleTrigger(target, () => { SetIllusioned(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !target.GetCustomRole().IsCovenTeam())
+            if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
             {
-                var randomDeathReason = ChangeRandomDeath();
-                Main.PlayerStates[target.PlayerId].deathReason = randomDeathReason;
-                Main.PlayerStates[target.PlayerId].SetDead();
                 return true;
             }
             killer.Notify(GetString("CovenDontKillOtherCoven"));
         }
         return false;
+    }
+    public override void OnMurderPlayerAsKiller(PlayerControl killer, PlayerControl target, bool inMeeting, bool isSuicide)
+    {
+        if (inMeeting || isSuicide || !HasNecronomicon(killer)) return;
+        var reason = ChangeRandomDeath();
+        target.SetDeathReason(reason);
+        RPC.SendDeathReason(target.PlayerId, reason);
     }
     private void SetIllusioned(PlayerControl killer, PlayerControl target)
     {
@@ -109,20 +113,24 @@ internal class Illusionist : CovenManager
     public static bool IsNonCovIllusioned(byte target)
     {
         if (IllusionedPlayers.Count < 1) return false;
+        var targetPlayer = GetPlayerById(target);
+        if (targetPlayer == null) return false;
         bool result = false;
         foreach (var player in IllusionedPlayers.Keys)
         {
-            if (IllusionedPlayers[player].Contains(target) && !GetPlayerById(target).GetCustomRole().IsCovenTeam()) result = true;
+            if (IllusionedPlayers[player].Contains(target) && !targetPlayer.IsPlayerCovenTeam()) result = true;
         }
         return result;
     }
     public static bool IsCovIllusioned(byte target)
     {
         if (IllusionedPlayers.Count < 1) return false;
+        var targetPlayer = GetPlayerById(target);
+        if (targetPlayer == null) return false;
         bool result = false;
         foreach (var player in IllusionedPlayers.Keys)
         {
-            if (IllusionedPlayers[player].Contains(target) && GetPlayerById(target).GetCustomRole().IsCovenTeam()) result = true;
+            if (IllusionedPlayers[player].Contains(target) && targetPlayer.IsPlayerCovenTeam()) result = true;
         }
         return result;
     }
@@ -149,7 +157,7 @@ internal class Illusionist : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if ((IsCovIllusioned(target.PlayerId) || IsNonCovIllusioned(target.PlayerId)) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if ((IsCovIllusioned(target.PlayerId) || IsNonCovIllusioned(target.PlayerId)) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Illusionist), "ø");
         }

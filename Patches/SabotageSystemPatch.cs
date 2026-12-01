@@ -1,6 +1,7 @@
 using Hazel;
 using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Impostor;
 using TOHE.Roles.Neutral;
 
@@ -322,13 +323,17 @@ public class SabotageSystemPatch
                     return false;
             }
 
-            if (player.GetRoleClass() is Glitch gc)
+            var glitch = player.GetRoleClass() as Glitch;
+            if (Dreamweaver.IsInsomnia(player.PlayerId) || (glitch == null && !player.CanUseSabotage())) return false;
+            if (Poisoner.TryConsumeRoleblock(player)) return false;
+
+            if (glitch != null)
             {
-                gc.Mimic(player);
+                glitch.Mimic(player);
                 return false;
             }
 
-            return player.CanUseSabotage();
+            return true;
         }
 
         public static void Postfix(SabotageSystemType __instance, bool __runOriginal)

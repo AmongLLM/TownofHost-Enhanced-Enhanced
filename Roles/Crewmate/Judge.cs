@@ -115,6 +115,11 @@ internal class Judge : RoleBase
         }
         else if (operate == 2)
         {
+            if (Dreamweaver.IsInsomnia(pc.PlayerId))
+            {
+                pc.ShowInfoMessage(isUI, GetString("Dreamweaver.InsomniaNotification"));
+                return true;
+            }
 
             if (TryHideMsg.GetBool())
             {
@@ -140,16 +145,7 @@ internal class Judge : RoleBase
                 if (AbilityLimit < 1)
                 {
                     pc.ShowInfoMessage(isUI, GetString("JudgeTrialMaxGameMsg"));
-                }
-                if (target.Is(CustomRoles.VoodooMaster))
-                {
-                    var voodooMaster = target;
-                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
-                    if (doll != null)
-                    {
-                        target = doll;
-                        SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
-                    }
+                    return true;
                 }
                 if (Jailer.IsTarget(target.PlayerId))
                 {
@@ -217,8 +213,9 @@ internal class Judge : RoleBase
                 }
 
             SkipToPerform:
-                var dp = judgeSuicide ? pc : target;
-                target = dp;
+                if (GameStates.IsProceeding) return true;
+
+                var dp = judgeSuicide ? pc : VoodooMaster.RedirectMeetingEffect(target);
 
                 string Name = dp.GetRealName();
 
@@ -226,19 +223,18 @@ internal class Judge : RoleBase
                 AbilityLimit--;
                 SendSkillRPC();
 
-                if (!GameStates.IsProceeding)
-                    _ = new LateTask(() =>
-                    {
-                        dp.SetDeathReason(PlayerState.DeathReason.Trialed);
-                        dp.SetRealKiller(pc);
-                        GuessManager.RpcGuesserMurderPlayer(dp);
+                _ = new LateTask(() =>
+                {
+                    dp.SetDeathReason(PlayerState.DeathReason.Trialed);
+                    dp.SetRealKiller(pc);
+                    GuessManager.RpcGuesserMurderPlayer(dp);
 
-                        Main.PlayersDiedInMeeting.Add(dp.PlayerId);
-                        MurderPlayerPatch.AfterPlayerDeathTasks(pc, dp, true);
+                    Main.PlayersDiedInMeeting.Add(dp.PlayerId);
+                    MurderPlayerPatch.AfterPlayerDeathTasks(pc, dp, true);
 
-                        _ = new LateTask(() => { SendMessage(string.Format(GetString("Judge_TrialKill"), Name), 255, ColorString(GetRoleColor(CustomRoles.Judge), GetString("Judge_TrialKillTitle")), true); }, 0.6f, "Guess Msg");
+                    _ = new LateTask(() => { SendMessage(string.Format(GetString("Judge_TrialKill"), Name), 255, ColorString(GetRoleColor(CustomRoles.Judge), GetString("Judge_TrialKillTitle")), true); }, 0.6f, "Guess Msg");
 
-                    }, 0.2f, "Trial Kill");
+                }, 0.2f, "Trial Kill");
             }
         }
         return true;

@@ -87,6 +87,12 @@ class CheckMurderPatch
         {
             return false;
         }
+        if (Poisoner.TryConsumeRoleblock(killer))
+        {
+            killer.ResetKillCooldown();
+            killer.SetKillCooldown();
+            return false;
+        }
 
         killer.ResetKillCooldown();
         AfkMonitor.RecordActivity(__instance);
@@ -618,6 +624,11 @@ public static class CheckShapeshiftPatch
             logger.Info("Shapeshifting canceled because shapeshifter is dead");
             return false;
         }
+        if (Dreamweaver.IsInsomnia(instance.PlayerId) && (instance != target || Main.UnShapeShifter.Contains(instance.PlayerId)))
+        {
+            instance.Notify(GetString("Dreamweaver.InsomniaNotification"));
+            return false;
+        }
         //if (!instance.Is(CustomRoles.Glitch) && instance.Data.Role.Role != RoleTypes.Shapeshifter && instance.GetCustomRole().GetVNRole() != CustomRoles.Shapeshifter)
         //{
         //    logger.Info("Shapeshifting canceled because the shapeshifter is not a shapeshifter");
@@ -653,6 +664,11 @@ public static class CheckShapeshiftPatch
         if (Pelican.IsEaten(instance.PlayerId))
         {
             logger.Info($"Cancel shapeshifting because {instance.GetRealName()} is eaten by Pelican");
+            return false;
+        }
+        if ((instance != target || Main.UnShapeShifter.Contains(instance.PlayerId)) && Poisoner.TryConsumeRoleblock(instance))
+        {
+            instance.RpcResetAbilityCooldown();
             return false;
         }
 
@@ -699,7 +715,8 @@ class ShapeshiftPatch
         if (GameStates.IsHideNSeek) return;
         if (!shapeshifting) Camouflage.RpcSetSkin(__instance);
 
-        shapeshifter.GetRoleClass()?.OnShapeshift(shapeshifter, target, animate, shapeshifting);
+        if (!Dreamweaver.IsInsomnia(shapeshifter.PlayerId))
+            shapeshifter.GetRoleClass()?.OnShapeshift(shapeshifter, target, animate, shapeshifting);
 
         if (!shapeshifter.Is(CustomRoles.Glitch) && !Main.MeetingIsStarted)
         {
@@ -1566,6 +1583,16 @@ class CoEnterVentPatch
         }
         RejectedVentEntries.Remove(playerId);
 
+        bool roleblocked = Poisoner.IsRoleblocked(playerId) && __instance.myPlayer.CanUseVents()
+            && Poisoner.TryConsumeRoleblock(__instance.myPlayer);
+        if (roleblocked || Dreamweaver.IsInsomnia(playerId))
+        {
+            if (roleblocked) __instance.myPlayer.RpcResetAbilityCooldown();
+            RejectedVentEntries.Add(playerId);
+            _ = new LateTask(() => __instance?.RpcBootFromVent(id), 0.5f, "Prevent Enter Vents");
+            return true;
+        }
+
         if (Options.CurrentGameMode == CustomGameMode.CandR)
         {
             CoExitVentPatch.ExitingPlayers.Remove(playerId);
@@ -1633,7 +1660,7 @@ class EnterVentPatch
         if (!AmongUsClient.Instance.AmHost) return;
         if (pc.IsAlive() && VentSystemDeterioratePatch.VentingDisabledIn1v1)
             CoEnterVentPatch.RejectedVentEntries.Add(pc.PlayerId);
-        if (CoEnterVentPatch.RejectedVentEntries.Contains(pc.PlayerId)) return;
+        if (CoEnterVentPatch.RejectedVentEntries.Contains(pc.PlayerId) || Dreamweaver.IsInsomnia(pc.PlayerId)) return;
 
         pc.GetRoleClass()?.OnEnterVent(pc, __instance);
 
@@ -1670,7 +1697,7 @@ class CoExitVentPatch
             __result = AfterExitVent(__result, player, context).WrapToIl2Cpp();
         }
 
-        if (!CoEnterVentPatch.RejectedVentEntries.Remove(player.PlayerId))
+        if (!CoEnterVentPatch.RejectedVentEntries.Remove(player.PlayerId) && !Dreamweaver.IsInsomnia(player.PlayerId))
             player.GetRoleClass()?.OnExitVent(player, id);
 
         _ = new LateTask(() => { player?.RpcSetVentInteraction(); }, 0.8f, $"Set vent interaction after exit vent {player?.PlayerId}", shoudLog: false);

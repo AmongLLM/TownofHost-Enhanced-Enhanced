@@ -26,14 +26,14 @@ internal class Medusa : CovenManager
 
     private static readonly Dictionary<byte, List<byte>> StonedPlayers = [];
     private static readonly Dictionary<byte, float> originalSpeed = [];
-    private static bool isStoning;
+    private static readonly HashSet<byte> activeStonedPlayers = [];
 
 
 
     public override void SetupCustomOption()
     {
         SetupSingleRoleOptions(Id, TabGroup.CovenRoles, CustomRoles.Medusa, 1, zeroOne: false);
-        StoneCooldown = FloatOptionItem.Create(Id + 12, "MedusaStoneCooldown", new(0f, 180f, 2.5f), 20f, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Medusa])
+        StoneCooldown = FloatOptionItem.Create(Id + 17, "MedusaStoneCooldown", new(0f, 180f, 2.5f), 20f, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Medusa])
             .SetValueFormat(OptionFormat.Seconds);
         StoneDuration = FloatOptionItem.Create(Id + 14, "MedusaStoneDuration", new(0f, 180f, 2.5f), 15f, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Medusa])
             .SetValueFormat(OptionFormat.Seconds);
@@ -50,11 +50,11 @@ internal class Medusa : CovenManager
     {
         StonedPlayers.Clear();
         originalSpeed.Clear();
+        activeStonedPlayers.Clear();
     }
     public override void Add(byte playerId)
     {
         StonedPlayers[playerId] = [];
-        isStoning = false;
         GetPlayerById(playerId)?.AddDoubleTrigger();
     }
 
@@ -97,7 +97,7 @@ internal class Medusa : CovenManager
         if (killer == null || target == null) return false;
         if (killer.CheckDoubleTrigger(target, () => { SetStoned(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !target.GetCustomRole().IsCovenTeam())
+            if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
             {
                 killer.RpcMurderPlayer(target);
                 killer.ResetKillCooldown();
@@ -123,16 +123,16 @@ internal class Medusa : CovenManager
         foreach (var player in StonedPlayers[dusa.PlayerId])
         {
             dusa.Notify(GetString("MedusaStoningStart"), StoneDuration.GetFloat());
-            isStoning = true;
             if (!originalSpeed.TryAdd(player, Main.AllPlayerSpeed[player])) continue;
+            activeStonedPlayers.Add(player);
             bool couldReport = ReportDeadBodyPatch.CanReport[player];
             Main.AllPlayerSpeed[player] = 0f;
             ReportDeadBodyPatch.CanReport[player] = false;
-            GetPlayerById(player).MarkDirtySettings();
+            GetPlayerById(player)?.MarkDirtySettings();
             _ = new LateTask(() =>
             {
                 dusa.Notify(GetString("MedusaStoningEnd"));
-                isStoning = false;
+                activeStonedPlayers.Remove(player);
                 // sometimes it doesn't contain the player for some stupid reason
                 if (originalSpeed.ContainsKey(player)) Main.AllPlayerSpeed[player] = originalSpeed[player];
                 else Main.AllPlayerSpeed[player] = AURoleOptions.PlayerSpeedMod;
@@ -146,8 +146,8 @@ internal class Medusa : CovenManager
     }
     public static void SetStoned(PlayerControl player, IGameOptions opt)
     {
-        if (StonedPlayers.Any(a => a.Value.Contains(player.PlayerId) &&
-           Main.AllAlivePlayerControls.Any(b => b.PlayerId == a.Key)) && isStoning)
+        if (activeStonedPlayers.Contains(player.PlayerId) && StonedPlayers.Any(a => a.Value.Contains(player.PlayerId) &&
+           Main.AllAlivePlayerControls.Any(b => b.PlayerId == a.Key)))
         {
             opt.SetVision(false);
             opt.SetFloat(FloatOptionNames.CrewLightMod, StoneVision.GetFloat());
@@ -158,7 +158,7 @@ internal class Medusa : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsStoned(_Player.PlayerId, target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsStoned(_Player.PlayerId, target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Medusa), "♻");
         }

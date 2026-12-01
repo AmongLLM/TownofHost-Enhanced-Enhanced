@@ -183,6 +183,11 @@ public static class GuessManager
         }
         else if (operate == 2)
         {
+            if (Dreamweaver.IsInsomnia(pc.PlayerId))
+            {
+                pc.ShowInfoMessage(isUI, GetString("Dreamweaver.InsomniaNotification"));
+                return true;
+            }
 
             byte targetId;
             CustomRoles[] candidates;
@@ -236,20 +241,6 @@ public static class GuessManager
 
             if (target != null)
             {
-                if (target.Is(CustomRoles.VoodooMaster))
-                {
-                    var voodooMaster = target;
-                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
-                    if (doll != null)
-                    {
-                        target = doll;
-                        var targetName = target.GetRealName();
-                        _ = new LateTask(() =>
-                        {
-                            Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), targetName), voodooMaster.PlayerId);
-                        }, 2f, "Voodoo Master Notify");
-                    }
-                }
                 GuessMaster.OnGuess(role);
                 bool guesserSuicide = false;
 
@@ -332,20 +323,17 @@ public static class GuessManager
 
                 Logger.Info($"{pc.GetNameWithRole().RemoveHtmlTags()} guessed => {target.GetNameWithRole().RemoveHtmlTags()}", "Guesser");
 
-                var dp = guesserSuicide ? pc : target;
-                target = dp;
-
-                Logger.Info($" Player：{target.GetNameWithRole().RemoveHtmlTags()} was guessed", "Guesser");
-
                 GuesserGuessed[pc.PlayerId]++;
 
-                if (pc.GetRoleClass().CheckMisGuessed(isUI, pc, target, role, ref guesserSuicide)) return true;
+                if (pc.GetRoleClass().CheckMisGuessed(isUI, pc, guesserSuicide ? pc : target, role, ref guesserSuicide)) return true;
 
-                string Name = dp.GetRealName();
                 if (!Options.DisableKillAnimationOnGuess.GetBool()) CustomSoundsManager.RPCPlayCustomSoundAll("Gunfire");
 
                 if (!GameStates.IsProceeding)
                 {
+                    var dp = guesserSuicide ? pc : VoodooMaster.RedirectMeetingEffect(target);
+                    string Name = dp.GetRealName();
+                    Logger.Info($" Player：{dp.GetNameWithRole().RemoveHtmlTags()} was guessed", "Guesser");
                     _ = new LateTask(() =>
                     {
                         dp.SetDeathReason(PlayerState.DeathReason.Gambled);

@@ -30,7 +30,7 @@ internal class HexMaster : CovenManager
     public static byte CurrentHexedPlayer = byte.MaxValue;
     public static byte LastHexedPlayer = byte.MaxValue;
     public static bool HasHexed = false;
-    public static long? CurrentHexedPlayerTime = new();
+    public static float CurrentHexedPlayerTime;
     public static long? HexedTime = new();
 
     private static readonly Color RoleColorHex = Utils.GetRoleColor(CustomRoles.HexMaster);
@@ -65,7 +65,7 @@ internal class HexMaster : CovenManager
         CurrentHexedPlayer = byte.MaxValue;
         LastHexedPlayer = byte.MaxValue;
         HasHexed = false;
-        CurrentHexedPlayerTime = new();
+        CurrentHexedPlayerTime = 0f;
     }
     public override void Add(byte playerId)
     {
@@ -172,10 +172,10 @@ internal class HexMaster : CovenManager
         if (!HasHexed) return;
         if (!target.IsAlive()) return;
 
-        var now = GetTimeStamp();
+        var now = Time.time;
         if (now - CurrentHexedPlayerTime < MovingHexPassCooldown.GetFloat()) return;
         if (target.PlayerId == LastHexedPlayer) return;
-        if (!CovenCanGetMovingHex.GetBool() && target.GetCustomRole().IsCovenTeam()) return;
+        if (!CovenCanGetMovingHex.GetBool() && target.IsPlayerCovenTeam()) return;
 
 
         if (target.Is(CustomRoles.Pestilence))
@@ -196,7 +196,7 @@ internal class HexMaster : CovenManager
     public static void ResetHex()
     {
         CurrentHexedPlayer = 254;
-        CurrentHexedPlayerTime = new();
+        CurrentHexedPlayerTime = 0f;
         LastHexedPlayer = byte.MaxValue;
         HasHexed = false;
     }
@@ -246,14 +246,14 @@ internal class HexMaster : CovenManager
         */
         if (!HasNecronomicon(killer))
         {
-            if (!target.GetCustomRole().IsCovenTeam()) SetHexed(killer, target);
+            if (!target.IsPlayerCovenTeam()) SetHexed(killer, target);
             return false;
         }
         if (killer.CheckDoubleTrigger(target, () => { SetHexedNecronomicon(killer, target); }))
         {
             if (HasNecronomicon(killer))
             {
-                if (target.GetCustomRole().IsCovenTeam())
+                if (target.IsPlayerCovenTeam())
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -266,7 +266,7 @@ internal class HexMaster : CovenManager
     private static void SetHexedNecronomicon(PlayerControl killer, PlayerControl target)
     {
         if (!CustomRoles.HexMaster.RoleExist()) return;
-        if (target.GetCustomRole().IsCovenTeam())
+        if (target.IsPlayerCovenTeam())
         {
             killer.Notify(GetString("CovenDontKillOtherCoven"));
             return;
@@ -274,7 +274,7 @@ internal class HexMaster : CovenManager
 
         CurrentHexedPlayer = target.PlayerId;
         LastHexedPlayer = killer.PlayerId;
-        CurrentHexedPlayerTime = GetTimeStamp();
+        CurrentHexedPlayerTime = Time.time;
         killer.RpcGuardAndKill(killer);
         killer.Notify(GetString("HexMasterPassNotify"));
         HasHexed = true;
@@ -291,13 +291,15 @@ internal class HexMaster : CovenManager
         }
         else
         {
+            if (Time.time - CurrentHexedPlayerTime < MovingHexPassCooldown.GetFloat()) return;
             var playerPos = player.GetCustomPosition();
             Dictionary<byte, float> targetDistance = [];
             float dis;
 
             foreach (var target in Main.AllAlivePlayerControls)
             {
-                if (target.PlayerId != player.PlayerId && target.PlayerId != LastHexedPlayer)
+                if (target.PlayerId != player.PlayerId && target.PlayerId != LastHexedPlayer &&
+                    (CovenCanGetMovingHex.GetBool() || !target.IsPlayerCovenTeam()))
                 {
                     dis = GetDistance(playerPos, target.transform.position);
                     targetDistance.Add(target.PlayerId, dis);

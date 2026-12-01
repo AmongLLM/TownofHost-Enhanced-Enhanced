@@ -32,7 +32,10 @@ internal class Sacrifist : CovenManager
     private static float debuffTimer;
     private static float maxDebuffTimer;
     private static byte randPlayer;
+    private static bool ultimateSacrificeActive;
+    internal static float KillCooldownMultiplier => ultimateSacrificeActive ? 1f - NecroReducedCooldown.GetFloat() / 100f : 1f;
     private static readonly Dictionary<byte, float> originalSpeed = [];
+    private static readonly Dictionary<byte, int> speedVersions = [];
     private static readonly Dictionary<byte, NetworkedPlayerInfo.PlayerOutfit> OriginalPlayerSkins = [];
     private static readonly Dictionary<byte, List<byte>> VisionChange = [];
 
@@ -61,7 +64,9 @@ internal class Sacrifist : CovenManager
     {
         DebuffID = 10;
         randPlayer = byte.MaxValue;
+        ultimateSacrificeActive = false;
         originalSpeed.Clear();
+        speedVersions.Clear();
         OriginalPlayerSkins.Clear();
         VisionChange.Clear();
     }
@@ -89,7 +94,7 @@ internal class Sacrifist : CovenManager
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !target.GetCustomRole().IsCovenTeam())
+        if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
         {
             return true;
         }
@@ -100,64 +105,83 @@ internal class Sacrifist : CovenManager
     {
         var rand = IRandom.Instance;
         DebuffID = (byte)rand.Next(0, 9);
-        if (randPlayer == byte.MaxValue)
-        {
-            randPlayer = Main.AllAlivePlayerControls.Where(x => !x.Is(Custom_Team.Coven) && !x.Is(CustomRoles.Enchanted)).ToList().RandomElement().PlayerId;
-        }
-        var randPlayerPC = GetPlayerById(randPlayer);
-        var sacrifist = pc.PlayerId;
         if (debuffTimer >= maxDebuffTimer)
         {
             Logger.Info($"{pc.GetRealName()} Started Sacrifice", "Sacrifist");
             if (HasNecronomicon(pc))
             {
-                pc.RpcMurderPlayer(pc);
+                ultimateSacrificeActive = true;
                 pc.SetRealKiller(pc);
                 pc.SetDeathReason(PlayerState.DeathReason.Suicide);
+                pc.RpcMurderPlayer(pc);
                 Logger.Info($"{pc.GetRealName()} Ultimate Sacrifice", "Sacrifist");
-                var covList = Main.AllAlivePlayerControls.Where(x => x.Is(Custom_Team.Coven) || x.Is(CustomRoles.Enchanted));
+                var covList = Main.AllAlivePlayerControls.Where(x => x.IsPlayerCovenTeam());
                 foreach (var cov in covList)
                 {
-                    Main.AllPlayerKillCooldown[cov.PlayerId] -= Main.AllPlayerKillCooldown[cov.PlayerId] * (NecroReducedCooldown.GetFloat() / 100);
+                    cov.ResetKillCooldown();
+                    cov.MarkDirtySettings();
                 }
                 return;
             }
+            if (randPlayer == byte.MaxValue)
+            {
+                var target = Main.AllAlivePlayerControls.Where(x => !x.IsPlayerCovenTeam()).ToList().RandomElement();
+                if (target == null) return;
+                randPlayer = target.PlayerId;
+            }
+            var randPlayerPC = GetPlayerById(randPlayer);
+            var affectedPlayer = randPlayer;
+            var sacrifist = pc.PlayerId;
             switch (DebuffID)
             {
                 default:
                     break;
                 // Change Speed
                 case 0:
-                    originalSpeed.Remove(randPlayer);
-                    originalSpeed.Add(randPlayer, Main.AllPlayerSpeed[randPlayer]);
+                    originalSpeed.TryAdd(randPlayer, Main.AllPlayerSpeed[randPlayer]);
+                    var targetSpeedVersion = speedVersions.GetValueOrDefault(randPlayer) + 1;
+                    speedVersions[randPlayer] = targetSpeedVersion;
                     Main.AllPlayerSpeed[randPlayer] = Speed.GetFloat();
                     randPlayerPC.MarkDirtySettings();
-                    originalSpeed.Remove(sacrifist);
-                    originalSpeed.Add(sacrifist, Main.AllPlayerSpeed[sacrifist]);
+                    originalSpeed.TryAdd(sacrifist, Main.AllPlayerSpeed[sacrifist]);
+                    var selfSpeedVersion = speedVersions.GetValueOrDefault(sacrifist) + 1;
+                    speedVersions[sacrifist] = selfSpeedVersion;
                     Main.AllPlayerSpeed[sacrifist] = Speed.GetFloat();
                     pc.MarkDirtySettings();
                     Logger.Info($"{pc.GetRealName()} Changed Speed for {randPlayerPC.GetRealName()} and self", "Sacrifist");
                     pc.Notify(GetString("SacrifistSpeedDebuff"), SpeedDuration.GetFloat());
                     _ = new LateTask(() =>
                     {
-                        pc.Notify(GetString("SacrifistSpeedRevert"));
-                        Main.AllPlayerSpeed[randPlayer] = originalSpeed[randPlayer];
-                        GetPlayerById(randPlayer).SyncSettings();
-                        originalSpeed.Remove(randPlayer);
-                        Main.AllPlayerSpeed[sacrifist] = originalSpeed[sacrifist];
-                        pc.SyncSettings();
-                        originalSpeed.Remove(sacrifist);
+                        if (speedVersions.GetValueOrDefault(affectedPlayer) == targetSpeedVersion)
+                        {
+                            Main.AllPlayerSpeed[affectedPlayer] = originalSpeed[affectedPlayer];
+                            GetPlayerById(affectedPlayer)?.SyncSettings();
+                            originalSpeed.Remove(affectedPlayer);
+                            speedVersions.Remove(affectedPlayer);
+                        }
+                        if (speedVersions.GetValueOrDefault(sacrifist) == selfSpeedVersion)
+                        {
+                            pc.Notify(GetString("SacrifistSpeedRevert"));
+                            Main.AllPlayerSpeed[sacrifist] = originalSpeed[sacrifist];
+                            pc.SyncSettings();
+                            originalSpeed.Remove(sacrifist);
+                            speedVersions.Remove(sacrifist);
+                        }
                     }, SpeedDuration.GetFloat(), "Sacrifist Revert Speed");
                     break;
                 // Change Vision
                 case 1:
                     VisionChange[sacrifist].Add(sacrifist);
-                    VisionChange[sacrifist].Add(randPlayer);
+                    VisionChange[sacrifist].Add(affectedPlayer);
+                    pc.MarkDirtySettings();
+                    randPlayerPC.MarkDirtySettings();
                     pc.Notify(GetString("SacrifistVisionDebuff"), VisionDuration.GetFloat());
                     _ = new LateTask(() =>
                     {
                         VisionChange[sacrifist].Remove(sacrifist);
-                        VisionChange[sacrifist].Remove(randPlayer);
+                        VisionChange[sacrifist].Remove(affectedPlayer);
+                        pc.MarkDirtySettings();
+                        GetPlayerById(affectedPlayer)?.MarkDirtySettings();
                         DebuffID = 10;
                         pc.Notify(GetString("SacrifistVisionRevert"), 5f);
                     }, VisionDuration.GetFloat(), "Sacrifist Revert Vision");
@@ -213,11 +237,11 @@ internal class Sacrifist : CovenManager
                 case 7:
                     var temp = new NetworkedPlayerInfo.PlayerOutfit()
                     .Set(pc.GetRealName(), pc.CurrentOutfit.ColorId, pc.CurrentOutfit.HatId, pc.CurrentOutfit.SkinId, pc.CurrentOutfit.VisorId, pc.CurrentOutfit.PetId, pc.CurrentOutfit.NamePlateId);
-                    OriginalPlayerSkins.Add(pc.PlayerId, Camouflage.PlayerSkins[pc.PlayerId]);
+                    OriginalPlayerSkins.TryAdd(pc.PlayerId, Camouflage.PlayerSkins[pc.PlayerId]);
                     Camouflage.PlayerSkins[pc.PlayerId] = temp;
                     pc.SetNewOutfit(randPlayerPC.CurrentOutfit, setName: true, setNamePlate: true);
 
-                    OriginalPlayerSkins.Add(randPlayer, Camouflage.PlayerSkins[randPlayer]);
+                    OriginalPlayerSkins.TryAdd(randPlayer, Camouflage.PlayerSkins[randPlayer]);
                     Camouflage.PlayerSkins[randPlayer] = randPlayerPC.CurrentOutfit;
                     randPlayerPC.SetNewOutfit(temp, setName: true, setNamePlate: true);
                     pc.Notify(GetString("SacrifistSwapSkinsDebuff"), 5f);
@@ -227,7 +251,7 @@ internal class Sacrifist : CovenManager
                 case 8:
                     _ = new LateTask(() =>
                     {
-                        var randPlayerPC = GetPlayerById(randPlayer);
+                        var randPlayerPC = GetPlayerById(affectedPlayer);
                         if (pc.CanBeTeleported() && randPlayerPC.CanBeTeleported())
                         {
                             var originPs = randPlayerPC.GetCustomPosition();
@@ -258,7 +282,7 @@ internal class Sacrifist : CovenManager
         DebuffID = 10;
 
         ReportDeadBodyPatch.CanReport[randPlayer] = true;
-        GetPlayerById(randPlayer).ResetKillCooldown();
+        GetPlayerById(randPlayer)?.ResetKillCooldown();
         if (OriginalPlayerSkins.ContainsKey(randPlayer))
         {
             Camouflage.PlayerSkins[randPlayer] = OriginalPlayerSkins[randPlayer];
@@ -268,8 +292,9 @@ internal class Sacrifist : CovenManager
                 PlayerControl pc =
                     Main.AllAlivePlayerControls.FirstOrDefault(a => a.PlayerId == randPlayer);
 
-                pc.SetNewOutfit(OriginalPlayerSkins[randPlayer], setName: true, setNamePlate: true);
+                pc?.SetNewOutfit(OriginalPlayerSkins[randPlayer], setName: true, setNamePlate: true);
             }
+            OriginalPlayerSkins.Remove(randPlayer);
         }
         randPlayer = byte.MaxValue;
         Logger.Info($"Resetting Debuffs for Affected player", "Sacrifist");
@@ -287,8 +312,9 @@ internal class Sacrifist : CovenManager
                 PlayerControl pc =
                     Main.AllAlivePlayerControls.FirstOrDefault(a => a.PlayerId == sacrifist);
 
-                pc.SetNewOutfit(OriginalPlayerSkins[sacrifist], setName: true, setNamePlate: true);
+                pc?.SetNewOutfit(OriginalPlayerSkins[sacrifist], setName: true, setNamePlate: true);
             }
+            OriginalPlayerSkins.Remove(sacrifist);
         }
         Logger.Info($"Resetting Debuffs for Sacrifist", "Sacrifist");
     }
@@ -317,17 +343,18 @@ internal class Sacrifist : CovenManager
             debuffTimer += Time.fixedDeltaTime;
         }
     }
-    public override void OnPlayerExiled(PlayerControl player, NetworkedPlayerInfo exiled)
+    public override void OnCheckForEndVoting(PlayerState.DeathReason deathReason, params byte[] exileIds)
     {
-        if (exiled == null) return;
-        if (exiled != _Player) return;
+        if (deathReason != PlayerState.DeathReason.Vote || _Player == null || !exileIds.Contains(_Player.PlayerId)) return;
 
         List<PlayerControl> killPotentials = [];
-        var votedForExiled = MeetingHud.Instance.playerStates.Where(a => a.VotedForId.Value == exiled.PlayerId && a.PlayerId.Value != exiled.PlayerId).ToArray();
+        var votedForExiled = MeetingHud.Instance.playerStates.Where(a => a.VotedForId.Value == _Player.PlayerId && a.PlayerId.Value != _Player.PlayerId).ToArray();
         foreach (var playerVote in votedForExiled)
         {
             var crewPlayer = Main.AllPlayerControls.FirstOrDefault(a => a.PlayerId == playerVote.PlayerId.Value);
-            if (crewPlayer == null || crewPlayer.GetCustomRole().IsCoven() || crewPlayer.GetCustomRole().IsTNA()) return;
+            if (crewPlayer == null || !crewPlayer.IsAlive() || crewPlayer.IsDisconnected() ||
+                crewPlayer.IsPlayerCovenTeam() || crewPlayer.GetCustomRole().IsTNA() ||
+                Main.AfterMeetingDeathPlayers.ContainsKey(crewPlayer.PlayerId)) continue;
             killPotentials.Add(crewPlayer);
         }
         if (killPotentials.Count == 0) return;

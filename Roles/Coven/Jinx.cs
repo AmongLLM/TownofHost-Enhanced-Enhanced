@@ -91,7 +91,7 @@ internal class Jinx : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.GetCustomRole().IsCovenTeam())
+                if (target.IsPlayerCovenTeam())
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -110,15 +110,16 @@ internal class Jinx : CovenManager
             jinx.ResetKillCooldown();
             jinx.SetKillCooldown();
             AbilityLimit--;
-            SendRPC(jinx, target);
+            SendRPC(jinx, target, true);
         }
     }
-    private void SendRPC(PlayerControl player, PlayerControl target)
+    private void SendRPC(PlayerControl player, PlayerControl target, bool jinxed)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
         writer.WriteNetObject(player);
         writer.Write(player.PlayerId);
         writer.Write(target.PlayerId);
+        writer.Write(jinxed);
         CustomRpcTransport.Finish(writer);
     }
     public override void ReceiveRPC(MessageReader reader, PlayerControl pc)
@@ -126,7 +127,8 @@ internal class Jinx : CovenManager
         byte jinxID = reader.ReadByte();
         byte jinxedID = reader.ReadByte();
 
-        JinxedPlayers[jinxID].Add(jinxedID);
+        if (reader.ReadBoolean()) JinxedPlayers[jinxID].Add(jinxedID);
+        else JinxedPlayers[jinxID].Remove(jinxedID);
     }
     public override bool CheckMurderOnOthersTarget(PlayerControl killer, PlayerControl target)
     {
@@ -143,7 +145,7 @@ internal class Jinx : CovenManager
             or CustomRoles.Deputy)
             return false;
 
-        if (killer.GetCustomRole().IsCovenTeam() && !CovenCanDieToJinx.GetBool()) return false;
+        if (killer.IsPlayerCovenTeam() && !CovenCanDieToJinx.GetBool()) return false;
 
         if (jinx.CheckForInvalidMurdering(killer) && jinx.RpcCheckAndMurder(killer, true))
         {
@@ -154,16 +156,18 @@ internal class Jinx : CovenManager
             if (HasNecronomicon(jinx))
             {
                 target.SetDeathReason(PlayerState.DeathReason.Jinx);
-                target.RpcMurderPlayer(target);
                 target.SetRealKiller(jinx);
+                target.RpcMurderPlayer(target);
             }
             JinxedPlayers[jinx.PlayerId].Remove(target.PlayerId);
+            SendRPC(jinx, target, false);
             return true;
         }
 
         if (killer.Is(CustomRoles.Pestilence))
         {
             JinxedPlayers[jinx.PlayerId].Remove(target.PlayerId);
+            SendRPC(jinx, target, false);
             return false;
         }
 
@@ -175,7 +179,7 @@ internal class Jinx : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsJinxed(target.PlayerId) && ((seer.GetCustomRole().IsCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsJinxed(target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Jinx), "⌘");
         }

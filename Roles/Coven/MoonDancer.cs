@@ -162,12 +162,12 @@ internal class MoonDancer : CovenManager
             if (HasNecronomicon(killer))
             {
                 var rd = IRandom.Instance;
-                if (target.GetCustomRole().IsCovenTeam())
+                if (target.IsPlayerCovenTeam())
                 {
                     killer.Notify(GetString("MoonDancerCantBlastOff"));
                     return false;
                 }
-                if (rd.Next(0, 101) < BlastOffChance.GetInt())
+                if (rd.Next(0, 100) < BlastOffChance.GetInt())
                 {
                     if (CanBlast(killer, target.PlayerId))
                     {
@@ -203,7 +203,7 @@ internal class MoonDancer : CovenManager
     private static void SetBatonPass(PlayerControl killer, PlayerControl target)
     {
         if (killer == null || target == null) return;
-        if (target.GetCustomRole().IsCovenTeam())
+        if (target.IsPlayerCovenTeam())
         {
             BatonPassList[killer.PlayerId].Add(target.PlayerId);
             killer.Notify(GetString("MoonDancerGiveHelpfulAddon"));
@@ -233,23 +233,22 @@ internal class MoonDancer : CovenManager
     }
     private static void DistributeAddOns(PlayerControl md)
     {
-        var rd = IRandom.Instance;
         foreach (var pc in BatonPassList[md.PlayerId])
         {
             var player = GetPlayerById(pc);
 
             if (player == null)
             {
-                BatonPassList[md.PlayerId].Remove(pc);
                 continue;
             }
 
-            player.CheckConflictedAddOnsFromList(ref addons);
+            var availableAddons = new List<CustomRoles>(addons);
+            player.CheckConflictedAddOnsFromList(ref availableAddons);
 
-            var addon = addons.RandomElement();
-            var helpful = GroupedAddons[AddonTypes.Helpful].Where(addons.Contains).ToList();
-            var harmful = GroupedAddons[AddonTypes.Harmful].Where(addons.Contains).ToList();
-            if (player.GetCustomRole().IsCovenTeam() || (player.Is(CustomRoles.Lovers) && md.Is(CustomRoles.Lovers)))
+            CustomRoles addon;
+            var helpful = GroupedAddons[AddonTypes.Helpful].Where(availableAddons.Contains).ToList();
+            var harmful = GroupedAddons[AddonTypes.Harmful].Where(availableAddons.Contains).ToList();
+            if (player.IsPlayerCovenTeam() || (player.Is(CustomRoles.Lovers) && md.Is(CustomRoles.Lovers)))
             {
                 if (helpful.Count <= 0)
                 {
@@ -278,39 +277,36 @@ internal class MoonDancer : CovenManager
         }
         BatonPassList[md.PlayerId].Clear();
     }
-    private void KillBlastedOff()
+    private void KillBlastedOff(byte? owner = null)
     {
         foreach (var pc in BlastedOffList)
         {
-            foreach (var tar in pc.Value)
+            if (owner.HasValue && pc.Key != owner.Value) continue;
+            var targets = pc.Value.ToArray();
+            pc.Value.Clear();
+            foreach (var tar in targets)
             {
                 var target = GetPlayerById(tar);
                 var killer = GetPlayerById(pc.Key);
-                if (killer == null || target == null) continue;
+                if (killer == null || target == null || !target.IsAlive()) continue;
                 Main.AllPlayerSpeed[tar] = Main.AllPlayerSpeed[tar] - 0.5f + originalSpeed[tar];
+                originalSpeed.Remove(tar);
                 ReportDeadBodyPatch.CanReport[tar] = true;
                 target.RpcExileV2();
                 target.SetRealKiller(killer);
                 tar.SetDeathReason(PlayerState.DeathReason.BlastedOff);
                 Main.PlayerStates[tar].SetDead();
+                if (!GameStates.IsMeeting && !Main.MeetingIsStarted)
+                    FixedUpdateInNormalGamePatch.LoversSuicide(tar);
                 MurderPlayerPatch.AfterPlayerDeathTasks(killer, target, true);
                 Logger.Info($"{killer.GetRealName()} Blasted Off {target.GetRealName()}", "MoonDancer");
             }
-            BlastedOffList[pc.Key].Clear();
         }
         SyncBlastList();
     }
     public override void OnMurderPlayerAsTarget(PlayerControl killer, PlayerControl moonDancer, bool inMeeting, bool isSuicide)
     {
-        if (inMeeting || !BlastedOffList.TryGetValue(moonDancer.PlayerId, out var blastedOff)) return;
-
-        foreach (var bl in blastedOff)
-        {
-            var pc = GetPlayerById(bl);
-            pc.SetRealKiller(moonDancer);
-            pc.RpcExileV2();
-            pc.SetDeathReason(PlayerState.DeathReason.BlastedOff);
-        }
+        if (!inMeeting) KillBlastedOff(moonDancer.PlayerId);
     }
     public override void SetAbilityButtonText(HudManager hud, byte playerId)
     {

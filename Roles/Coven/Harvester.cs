@@ -51,7 +51,7 @@ internal class Harvester : CovenManager
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !target.GetCustomRole().IsCovenTeam())
+        if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
         {
             return true;
         }
@@ -85,11 +85,12 @@ internal class Harvester : CovenManager
     {
         if (!CustomRoles.Harvester.RoleExist()) return;
         if (killer == null || deadPlayer == null || deadPlayer.IsDisconnected()) return;
+        killer = deadPlayer.GetRealKiller() ?? killer;
         var harvester = GetPlayerById(SwapPlayers.Keys.First());
         if (harvester == null) return;
         if (!harvester.IsAlive()) return;
         // this code is so bad, but it works
-        if (killer.IsPlayerCoven())
+        if (killer.IsPlayerCovenTeam())
         {
             var stolen = 0;
             List<CustomRoles> addons = new(deadPlayer.GetCustomSubRoles());
@@ -104,13 +105,13 @@ internal class Harvester : CovenManager
             }
             Logger.Info($"{deadPlayer.GetNameWithRole()}'s addons given to {killer.GetNameWithRole()}; {stolen} addons stolen total", "Harvester");
         }
-        else if (HasNecronomicon(harvester) && !killer.IsPlayerCoven())
+        else if (HasNecronomicon(harvester) && !killer.IsPlayerCovenTeam())
         {
             var stolen = 0;
             List<CustomRoles> addons = new(deadPlayer.GetCustomSubRoles());
             foreach (CustomRoles addon in addons)
             {
-                if (stolen > AmountStolen.GetInt()) break;
+                if (stolen >= AmountStolen.GetInt()) break;
                 if (harvester.GetCustomSubRoles().Count >= MaxAddonsSelf.GetInt()) break;
                 Main.PlayerStates[deadPlayer.PlayerId].RemoveSubRole(addon);
                 harvester.RpcSetCustomRole(addon, false);
@@ -140,18 +141,17 @@ internal class Harvester : CovenManager
     {
         if (SwapPlayers[_Player.PlayerId].Count() != 2) return;
         if (player1 == null || player2 == null) return;
+        if (player1.PlayerId == player2.PlayerId) return;
         List<CustomRoles> addons1 = new(player1.GetCustomSubRoles());
         List<CustomRoles> addons2 = new(player2.GetCustomSubRoles());
         foreach (CustomRoles addon in addons1)
-        {
             Main.PlayerStates[player1.PlayerId].RemoveSubRole(addon);
-            player2.RpcSetCustomRole(addon, false);
-        }
         foreach (CustomRoles addon in addons2)
-        {
             Main.PlayerStates[player2.PlayerId].RemoveSubRole(addon);
+        foreach (CustomRoles addon in addons1)
+            player2.RpcSetCustomRole(addon, false);
+        foreach (CustomRoles addon in addons2)
             player1.RpcSetCustomRole(addon, false);
-        }
         Logger.Info($"{player1.GetNameWithRole()}'s addons swapped with {player2.GetNameWithRole()}", "Harvester");
     }
     public override void SetAbilityButtonText(HudManager hud, byte playerId) =>

@@ -1,8 +1,8 @@
 ﻿using AmongUs.GameOptions;
 using Hazel;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using UnityEngine;
-using static UnityEngine.GraphicsBuffer;
 
 namespace TOHE.Patches;
 
@@ -68,6 +68,14 @@ public static class PhantomRolePatch
     [HarmonyPatch(nameof(PlayerControl.CheckVanish)), HarmonyPrefix]
     private static bool CheckVanish_Prefix(PlayerControl __instance)
     {
+        if (AmongUsClient.Instance.AmHost && GameStates.IsInTask && __instance.IsAlive()
+            && (Dreamweaver.IsInsomnia(__instance.PlayerId) || Poisoner.TryConsumeRoleblock(__instance)))
+        {
+            PhantomAbility.RestoreVisibleButton(__instance);
+            __instance.RpcAppear(false);
+            __instance.RpcResetAbilityCooldown();
+            return false;
+        }
         if (PhantomAbility.IsEnabled(__instance))
         {
             if (PhantomAbility.CanHandle(__instance))

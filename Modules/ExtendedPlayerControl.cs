@@ -34,7 +34,17 @@ static class ExtendedPlayerControl
             && Options.CurrentGameMode == CustomGameMode.Standard && Options.RemoveIncompatibleAddOnsMidGame.GetBool();
         var previousAddons = shouldCheck ? state.SubRoles.ToArray() : null;
 
-        if (mainRole) state.SetMainRole(role);
+        if (mainRole)
+        {
+            state.SetMainRole(role);
+            if (changed && AmongUsClient.Instance.AmHost && GameStates.IsInGame)
+            {
+                if (state.RoleClass.ThisRoleBase.GetRoleTypes() == RoleTypes.Shapeshifter && state.RoleClass.IsMethodOverridden(nameof(RoleBase.UnShapeShiftButton)))
+                    Main.UnShapeShifter.Add(player.PlayerId);
+                else
+                    Main.UnShapeShifter.Remove(player.PlayerId);
+            }
+        }
         else state.SetSubRole(role, pc: role == CustomRoles.Cleansed ? player : null);
 
         RpcSetCustomRole(player.PlayerId, role);
@@ -1193,7 +1203,7 @@ static class ExtendedPlayerControl
     public static bool CanUseKillButton(this PlayerControl pc)
     {
         if (GameStates.IsLobby) return false;
-        if (!pc.IsAlive() || Pelican.IsEaten(pc.PlayerId) || DollMaster.IsDoll(pc.PlayerId)) return false;
+        if (!pc.IsAlive() || Pelican.IsEaten(pc.PlayerId) || DollMaster.IsDoll(pc.PlayerId) || Dreamweaver.IsInsomnia(pc.PlayerId)) return false;
         if (Options.CurrentGameMode == CustomGameMode.CandR && pc.Is(CustomRoles.Cop)) return true;
         if (pc.IsShieldedFromFirstDeath() && !Options.ShieldedCanUseKillButton.GetBool()) return false;
         if (pc.Is(CustomRoles.Killer) || Mastermind.PlayerIsManipulated(pc)) return true;
@@ -1224,7 +1234,7 @@ static class ExtendedPlayerControl
     }
     public static bool CanUseVents(this PlayerControl player)
     {
-        if (player == null || player == Necromancer.Killer) return false;
+        if (player == null || player == Necromancer.Killer || Dreamweaver.IsInsomnia(player.PlayerId)) return false;
         if (Options.CurrentGameMode == CustomGameMode.CandR)
             return player.Is(CustomRoles.Robber) && !CopsAndRobbersManager.captured.ContainsKey(player.PlayerId);
         return player.CanUseImpostorVentButton() || player.GetCustomRole().GetVNRole() == CustomRoles.Engineer;
@@ -1236,7 +1246,7 @@ static class ExtendedPlayerControl
     public static bool CanUseImpostorVentButton(this PlayerControl pc)
     {
         if (Options.CurrentGameMode == CustomGameMode.CandR) return false;
-        if (!pc.IsAlive() || pc == Necromancer.Killer) return false;
+        if (!pc.IsAlive() || pc == Necromancer.Killer || Dreamweaver.IsInsomnia(pc.PlayerId)) return false;
         if (GameStates.IsHideNSeek) return true;
         if (pc.Is(CustomRoles.Killer) || pc.Is(CustomRoles.Nimble)) return true;
         if (DollMaster.IsDoll(pc.PlayerId) || Circumvent.CantUseVent(pc)) return false;
@@ -1249,7 +1259,7 @@ static class ExtendedPlayerControl
     }
     public static bool CanUseSabotage(this PlayerControl pc)
     {
-        if (Options.CurrentGameMode == CustomGameMode.CandR) return false;
+        if (Options.CurrentGameMode == CustomGameMode.CandR || Dreamweaver.IsInsomnia(pc.PlayerId)) return false;
         if (pc.Is(Custom_Team.Impostor) && !pc.IsAlive() && Options.DeadImpCantSabotage.GetBool()) return false;
 
         var playerRoleClass = pc.GetRoleClass();
@@ -1302,6 +1312,8 @@ static class ExtendedPlayerControl
 
         if (!player.HasImpKillButton(considerVanillaShift: false))
             Main.AllPlayerKillCooldown[player.PlayerId] = 300f;
+        else if (Sacrifist.KillCooldownMultiplier != 1f && player.IsPlayerCovenTeam())
+            Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.KillCooldownMultiplier;
 
         if (Main.AllPlayerKillCooldown[player.PlayerId] == 0)
         {

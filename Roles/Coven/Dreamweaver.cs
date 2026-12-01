@@ -50,6 +50,12 @@ internal class Dreamweaver : CovenManager
         GetPlayerById(playerId)?.AddDoubleTrigger();
         CustomRoleManager.CheckDeadBodyOthers.Add(OnPlayerDead);
     }
+    public override void Remove(byte playerId)
+    {
+        if (AmongUsClient.Instance.AmHost && DreamwovenList.ContainsKey(playerId))
+            ResetInsomnia(playerId);
+        CustomRoleManager.CheckDeadBodyOthers.Remove(OnPlayerDead);
+    }
     private static void SendRPC(byte typeId, PlayerControl player, PlayerControl target)
     {
         var writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);

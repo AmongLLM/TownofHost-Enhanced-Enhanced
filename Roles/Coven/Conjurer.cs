@@ -66,7 +66,7 @@ internal class Conjurer : CovenManager
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !target.GetCustomRole().IsCovenTeam())
+        if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
         {
             return true;
         }
@@ -99,13 +99,13 @@ internal class Conjurer : CovenManager
                     {
                         var dis = GetDistance(pos, player.transform.position);
                         if (dis > ConjureRadius.GetFloat()) continue;
-                        if (player.GetCustomRole().IsCovenTeam() && !CovenDiesInBlast.GetBool()) continue;
+                        if (player.IsPlayerCovenTeam() && !CovenDiesInBlast.GetBool()) continue;
                         if (player.IsTransformedNeutralApocalypse()) continue;
                         else
                         {
                             player.SetDeathReason(PlayerState.DeathReason.Bombed);
-                            player.RpcMurderPlayer(player);
                             player.SetRealKiller(shapeshifter);
+                            player.RpcMurderPlayer(player);
                         }
                     }
                 }
@@ -135,13 +135,13 @@ internal class Conjurer : CovenManager
                 {
                     var dis = GetDistance(necroBombHolder.transform.position, player.transform.position);
                     if (dis > NecroRadius.GetFloat()) continue;
-                    if (player.GetCustomRole().IsCovenTeam() && !CovenDiesInBlast.GetBool()) continue;
+                    if (player.IsPlayerCovenTeam() && !CovenDiesInBlast.GetBool()) continue;
                     if (player.IsTransformedNeutralApocalypse()) continue;
                     else
                     {
                         player.SetDeathReason(PlayerState.DeathReason.Bombed);
-                        player.RpcMurderPlayer(player);
                         player.SetRealKiller(shapeshifter);
+                        player.RpcMurderPlayer(player);
                     }
 
                 }

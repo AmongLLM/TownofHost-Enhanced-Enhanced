@@ -118,17 +118,6 @@ internal class Councillor : RoleBase
                     pc.ShowInfoMessage(isUI, GetString("CouncillorMurderMaxGame"));
                     return true;
                 }
-                if (target.Is(CustomRoles.VoodooMaster))
-                {
-                    var voodooMaster = target;
-                    var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
-                    if (doll != null)
-                    {
-                        target = doll;
-                        Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
-                    }
-                }
-
                 if (Jailer.IsTarget(target.PlayerId))
                 {
                     pc.ShowInfoMessage(isUI, GetString("CanNotTrialJailed"), Utils.ColorString(Utils.GetRoleColor(CustomRoles.Jailer), GetString("JailerTitle")));
@@ -243,7 +232,9 @@ internal class Councillor : RoleBase
                 }
 
             SkipToPerform:
-                var dp = CouncillorSuicide ? pc : target;
+                if (GameStates.IsProceeding) return true;
+
+                var dp = CouncillorSuicide ? pc : VoodooMaster.RedirectMeetingEffect(target);
                 target = dp;
 
                 string Name = dp.GetRealName();
@@ -252,8 +243,7 @@ internal class Councillor : RoleBase
                 AbilityLimit--;
                 SendSkillRPC();
 
-                if (!GameStates.IsProceeding)
-                    _ = new LateTask(() =>
+                _ = new LateTask(() =>
                     {
                         dp.SetDeathReason(PlayerState.DeathReason.Trialed);
                         dp.SetRealKiller(pc);
