@@ -2148,7 +2148,8 @@ public static class Options
                 .SetGameMode(customGameMode)
                 .AddReplacement(("{role}", role.ToColoredString()));
 
-            var covenOption = BooleanOptionItem.Create(id + 6, "CovenCanBeRole", true, tab, false)
+            // Keep the new Coven options clear of existing add-on preset IDs.
+            var covenOption = BooleanOptionItem.Create(360000 + (int)role, "CovenCanBeRole", true, tab, false)
                 .SetParent(spawnOption)
                 .SetGameMode(customGameMode)
                 .AddReplacement(("{role}", role.ToColoredString()));
