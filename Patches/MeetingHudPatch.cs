@@ -905,15 +905,9 @@ class MeetingHudStartPatch
                 var role = pc.GetCustomRole();
                 var Des = pc.GetRoleInfo(true);
                 var title = $"<color=#ffffff>" + role.GetRoleTitle() + "</color>";
-                var Conf = new StringBuilder();
                 var Sub = new StringBuilder();
                 var rlHex = GetRoleColorCode(role);
                 var SubTitle = $"<color={rlHex}>" + GetString("YourAddon") + "</color>";
-                if (Options.CustomRoleSpawnChances.TryGetValue(role, out var opt))
-                    ShowChildrenSettings(Options.CustomRoleSpawnChances[role], ref Conf);
-                var cleared = Conf.ToString();
-                var Setting = $"<color={rlHex}>{GetString(role.ToString())} {GetString("Settings:")}</color>\n";
-                Conf.Clear().Append($"<size={ChatCommands.Csize}>{Setting}{cleared}</size>");
 
                 foreach (var subRole in Main.PlayerStates[pc.PlayerId].SubRoles.ToArray())
                     Sub.Append($"\n\n" + $"<size={ChatCommands.Asize}>" + subRole.GetRoleTitle() + subRole.GetInfoLong() + "</size>");
@@ -926,7 +920,8 @@ class MeetingHudStartPatch
                 }
 
                 AddMsg(Des, pc.PlayerId, title);
-                AddMsg("", pc.PlayerId, Conf.ToString());
+                if (ChatCommands.GetRoleSettingsMessage(role) is { } settings)
+                    AddMsg(settings.Text, pc.PlayerId, settings.Title);
                 if (Sub.ToString() != string.Empty) AddMsg(Sub.ToString(), pc.PlayerId, SubTitle);
 
             }

@@ -29,7 +29,7 @@ internal class ChatCommands
     private static float Polltimer = 120f;
     private static string PollMSG = "";
 
-    public const string Csize = "85%"; // CustomRole Settings Font-Size
+    private const string RoleSettingsSize = "85%";
     public const string Asize = "75%"; // All Appended Addons Font-Size
 
     public static List<string> ChatHistory = [];
@@ -600,17 +600,9 @@ internal class ChatCommands
                         var lp = PlayerControl.LocalPlayer;
                         var Des = lp.GetRoleInfo(true);
                         var title = $"<color=#ffffff>" + role.GetRoleTitle() + "</color>";
-                        var Conf = new StringBuilder();
                         var Sub = new StringBuilder();
                         var rlHex = Utils.GetRoleColorCode(role);
                         var SubTitle = $"<color={rlHex}>" + GetString("YourAddon") + "</color>";
-
-                        if (Options.CustomRoleSpawnChances.TryGetValue(role, out var opt))
-                            Utils.ShowChildrenSettings(Options.CustomRoleSpawnChances[role], ref Conf);
-                        var cleared = Conf.ToString();
-                        var Setting = $"<color={rlHex}>{GetString(role.ToString())} {GetString("Settings:")}</color>\n";
-                        Conf.Clear().Append($"<size={Csize}>{Setting}{cleared}</size>");
-
 
                         foreach (var subRole in Main.PlayerStates[lp.PlayerId].SubRoles.ToArray())
                             Sub.Append($"\n\n" + $"<size={Asize}>" + Utils.GetRoleTitle(subRole) + Utils.GetInfoLong(subRole) + "</size>");
@@ -623,7 +615,8 @@ internal class ChatCommands
                         }
 
                         Utils.SendMessage(Des, lp.PlayerId, title, noReplay: true);
-                        Utils.SendMessage("", lp.PlayerId, Conf.ToString(), noReplay: true);
+                        if (GetRoleSettingsMessage(role) is { } settings)
+                            Utils.SendMessage(settings.Text, lp.PlayerId, settings.Title, noReplay: true);
                         if (Sub.ToString() != string.Empty) Utils.SendMessage(Sub.ToString(), lp.PlayerId, SubTitle, noReplay: true);
                     }
                     else
@@ -1695,8 +1688,7 @@ internal class ChatCommands
 
             var description = modeRole.GetInfoLong();
             var title = Utils.ColorString(Utils.GetRoleColor(modeRole), GetString(modeRole.ToString()));
-            var roleColor = Utils.GetRoleColorCode(modeRole);
-            StringBuilder settings = new($"<size={Csize}><color={roleColor}>{GetString(modeRole.ToString())} {GetString("Settings:")}</color>\n");
+            var settings = new StringBuilder();
 
             foreach (var option in CopsAndRobbersManager.roleSettings[modeRole])
             {
@@ -1704,10 +1696,9 @@ internal class ChatCommands
                 var depth = option.Children.Any() ? 1 : 0;
                 Utils.ShowChildrenSettings(option, ref settings, deep: depth);
             }
-            settings.Append("</size>");
-
             Utils.SendMessage(description, playerId, title, noReplay: true);
-            Utils.SendMessage(string.Empty, playerId, settings.ToString(), noReplay: true);
+            if (FormatRoleSettingsMessage(modeRole, settings) is { } message)
+                Utils.SendMessage(message.Text, playerId, message.Title, noReplay: true);
             return;
         }
         role = role.Trim();
@@ -1767,28 +1758,34 @@ internal class ChatCommands
             var Des = rl.GetInfoLong();
             // A trailing title newline adds body padding that TMP's rendered height omits.
             var title = devMark + $"<color=#ffffff>" + rl.GetRoleTitle() + "</color>";
-            var Conf = new StringBuilder();
-            string rlHex = Utils.GetRoleColorCode(rl);
-            if (Options.CustomRoleSpawnChances.ContainsKey(rl))
-            {
-                Utils.ShowChildrenSettings(Options.CustomRoleSpawnChances[rl], ref Conf);
-                var cleared = Conf.ToString();
-                var Setting = $"<color={rlHex}>{GetString(rl.ToString())} {GetString("Settings:")}</color>\n";
-                // Long settings titles move into the body; inherit its theme color and masked material.
-                Conf.Clear().Append($"<size={Csize}>{Setting}{cleared}</size>");
-
-            }
-            // Show role info
             Utils.SendMessage(Des, playerId, title, noReplay: true);
 
-            // Show role settings
-            Utils.SendMessage("", playerId, Conf.ToString(), noReplay: true);
+            if (GetRoleSettingsMessage(rl) is { } settings)
+                Utils.SendMessage(settings.Text, playerId, settings.Title, noReplay: true);
         }
         if (matches.Length != 0) return;
         if (isUp) Utils.SendMessage(GetString("Message.YTPlanCanNotFindRoleThePlayerEnter"), playerId);
         else Utils.SendMessage(GetString("Message.CanNotFindRoleThePlayerEnter"), playerId);
         return;
     }
+
+    internal static (string Text, string Title)? GetRoleSettingsMessage(CustomRoles role)
+    {
+        if (!Options.CustomRoleSpawnChances.TryGetValue(role, out var option)) return null;
+
+        var settings = new StringBuilder();
+        Utils.ShowChildrenSettings(option, ref settings);
+        return FormatRoleSettingsMessage(role, settings);
+    }
+
+    private static (string Text, string Title)? FormatRoleSettingsMessage(CustomRoles role, StringBuilder settings)
+    {
+        if (settings.Length == 0) return null;
+
+        var title = $"<color={Utils.GetRoleColorCode(role)}>{GetString(role.ToString())} {GetString("Settings:")}</color>";
+        return ($"<size={RoleSettingsSize}>{settings}</size>", title);
+    }
+
     public static void OnReceiveChat(PlayerControl player, string text, out bool canceled)
     {
         // Always consume the envelope, including unknown/malformed commands and
@@ -1880,16 +1877,9 @@ internal class ChatCommands
                 {
                     var Des = player.GetRoleInfo(true);
                     var title = $"<color=#ffffff>" + role.GetRoleTitle() + "</color>";
-                    var Conf = new StringBuilder();
                     var Sub = new StringBuilder();
                     var rlHex = Utils.GetRoleColorCode(role);
                     var SubTitle = $"<color={rlHex}>" + GetString("YourAddon") + "</color>";
-
-                    if (Options.CustomRoleSpawnChances.TryGetValue(role, out var opt))
-                        Utils.ShowChildrenSettings(opt, ref Conf);
-                    var cleared = Conf.ToString();
-                    var Setting = $"<color={rlHex}>{GetString(role.ToString())} {GetString("Settings:")}</color>\n";
-                    Conf.Clear().Append($"<size={Csize}>{Setting}{cleared}</size>");
 
                     foreach (var subRole in Main.PlayerStates[player.PlayerId].SubRoles.ToArray())
                     {
@@ -1904,7 +1894,8 @@ internal class ChatCommands
                     }
 
                     Utils.SendMessage(Des, player.PlayerId, title, noReplay: true);
-                    Utils.SendMessage("", player.PlayerId, Conf.ToString(), noReplay: true);
+                    if (GetRoleSettingsMessage(role) is { } settings)
+                        Utils.SendMessage(settings.Text, player.PlayerId, settings.Title, noReplay: true);
                     if (Sub.ToString() != string.Empty) Utils.SendMessage(Sub.ToString(), player.PlayerId, SubTitle, noReplay: true);
 
                     Logger.Info($"Command '/m' should be send message", "OnReceiveChat");
