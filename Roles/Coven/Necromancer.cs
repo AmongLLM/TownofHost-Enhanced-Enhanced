@@ -1,6 +1,8 @@
+using Hazel;
 using TOHE.Modules;
 using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.Core;
+using TOHE.Roles.Core.AssignManager;
 using TOHE.Roles.Crewmate;
 using TOHE.Roles.Neutral;
 using UnityEngine;
@@ -61,8 +63,15 @@ internal class Necromancer : CovenManager
     }
     public override void Add(byte playerId)
     {
-        UsedRoles[playerId] = [];
-        OldAddons[playerId] = [];
+        UsedRoles.TryAdd(playerId, []);
+        OldAddons.TryAdd(playerId, []);
+    }
+
+    public static void ReceiveBorrowRPC(MessageReader reader)
+    {
+        byte playerId = reader.ReadByte();
+        var role = (CustomRoles)reader.ReadPackedInt32();
+        if (Main.PlayerStates.TryGetValue(playerId, out var state)) state.NecromancerBorrowedRole = role;
     }
     //public override void ApplyGameOptions(IGameOptions opt, byte id) => opt.SetVision(HasImpostorVision.GetBool());
     public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = KillCooldown.GetFloat();
@@ -72,7 +81,7 @@ internal class Necromancer : CovenManager
     public override bool OnCheckMurderAsTarget(PlayerControl killer, PlayerControl target)
     {
         if (IsRevenge) return true;
-        if (killer.GetCustomRole().IsCovenTeam()) return true;
+        if (killer.IsPlayerCovenTeam()) return true;
         if (!HasNecronomicon(target)) return true;
         if ((killer.Is(CustomRoles.Retributionist) || killer.Is(CustomRoles.Nemesis)) && !killer.IsAlive()) return true;
 
@@ -145,6 +154,11 @@ internal class Necromancer : CovenManager
             return;
         }
         var role = deadRoles.RandomElement();
+        Main.PlayerStates[nm.PlayerId].NecromancerBorrowedRole = role;
+        var writer = CustomRpcTransport.Start(CustomRPC.NecromancerBorrow, SendOption.Reliable);
+        writer.Write(nm.PlayerId);
+        writer.WritePacked((int)role);
+        CustomRpcTransport.Finish(writer);
         nm.RpcChangeRoleBasis(role);
         nm.RpcSetCustomRole(role, false);
         nm.GetRoleClass()?.OnAdd(nm.PlayerId);
@@ -157,7 +171,7 @@ internal class Necromancer : CovenManager
         }
         foreach (var addon in CurrentAddons[nm.PlayerId])
         {
-            if (!CustomRolesHelper.CheckAddonConfilct(addon, nm))
+            if (!AddonEligibility.CanKeep(addon, nm))
             {
                 OldAddons[nm.PlayerId].Add(addon);
                 Main.PlayerStates[nm.PlayerId].RemoveSubRole(addon);
@@ -175,7 +189,8 @@ internal class Necromancer : CovenManager
     }
     private static void RevertRole(PlayerControl nm, CustomRoles role)
     {
-        if (nm == null) return;
+        if (nm == null || !Main.PlayerStates.TryGetValue(nm.PlayerId, out var state)
+            || !state.IsNecromancer || state.NecromancerBorrowedRole != role || state.MainRole != role) return;
         if (nm.GetCustomRole() != CustomRoles.Necromancer)
         {
             nm.GetRoleClass()?.OnRemove(nm.PlayerId);
@@ -183,6 +198,7 @@ internal class Necromancer : CovenManager
         if (nm.IsAlive())
             nm.RpcChangeRoleBasis(CustomRoles.Necromancer);
         nm.RpcSetCustomRole(CustomRoles.Necromancer, false);
+        nm.GetRoleClass()?.OnAdd(nm.PlayerId);
         foreach (var addon in OldAddons[nm.PlayerId])
         {
             nm.RpcSetCustomRole(addon, false);
@@ -206,6 +222,7 @@ internal class Necromancer : CovenManager
             CustomRoles.SuperStar or
             CustomRoles.Lawyer or
             CustomRoles.Amnesiac or
+            CustomRoles.Necromancer or
             CustomRoles.Imitator or
             CustomRoles.CopyCat or
             CustomRoles.Follower or
@@ -261,7 +278,7 @@ internal class Necromancer : CovenManager
         AbilityTimer = 0;
         foreach (var nm in Main.AllPlayerControls.Where(x => Main.PlayerStates[x.PlayerId].IsNecromancer))
         {
-            if (nm.GetCustomRole() != CustomRoles.Necromancer)
+            if (Main.PlayerStates[nm.PlayerId].NecromancerBorrowedRole != CustomRoles.NotAssigned)
             {
                 RevertRole(nm, nm.GetCustomRole());
             }

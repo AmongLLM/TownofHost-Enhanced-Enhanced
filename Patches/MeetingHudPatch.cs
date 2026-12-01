@@ -395,7 +395,7 @@ class CheckForEndVotingPatch
                 ConfirmEjections(exiledPlayer, AntiBlackout.BlackOutIsActive);
             }
 
-            CheckForDeathOnExile(PlayerState.DeathReason.Vote, exileId);
+            CheckForDeathOnExile(PlayerState.DeathReason.Vote, exiledPlayer?.PlayerId ?? byte.MaxValue);
 
             return false;
         }
@@ -670,11 +670,11 @@ class CastVotePatch
         }
 
         // Coven Necronomicon Voting
-        if (voter.IsPlayerCoven() && Main.AllAlivePlayerControls.Count(x => x.IsPlayerCoven()) == 1)
+        if (CovenManager.CanHoldNecronomicon(voter) && Main.AllAlivePlayerControls.Count(CovenManager.CanHoldNecronomicon) == 1)
         {
             Logger.Info("Solo Coven, Necronomicon Votes will not Activate", "CastVotePatch");
         }
-        else if (suspectPlayerId == 253 && voter.IsPlayerCoven())
+        else if (suspectPlayerId == 253 && CovenManager.CanHoldNecronomicon(voter))
         {
             if (!voter.GetRoleClass().HasVoted)
             {
@@ -684,7 +684,7 @@ class CastVotePatch
                 return false;
             }
         }
-        else if (voter.IsPlayerCoven() && target.IsPlayerCoven())
+        else if (CovenManager.CanHoldNecronomicon(voter) && CovenManager.CanHoldNecronomicon(target))
         {
             if (!voter.GetRoleClass().HasVoted)
             {

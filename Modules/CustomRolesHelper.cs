@@ -509,7 +509,7 @@ public static class CustomRolesHelper
         {
             if (player.SubRoles.Contains(CustomRoles.Enchanted)) return true;
             if (player.SubRoles.Contains(CustomRoles.Admired) /*|| player.SubRoles.Contains(CustomRoles.Narc)*/) return false;
-            if (player.SubRoles.Any(x => (x.IsConverted() && x is not CustomRoles.Enchanted))) return false;
+            if (player.SubRoles.Any(x => x.IsConverted() && x is not (CustomRoles.Enchanted or CustomRoles.Soulless))) return false;
         }
 
         return player.MainRole.IsCoven() || player.IsNecromancer;

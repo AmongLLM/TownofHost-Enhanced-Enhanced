@@ -90,8 +90,10 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
             return option.GetBool();
         }
     }
-    private static bool CanHoldNecronomicon(PlayerControl player) =>
-        player.IsAlive() && !player.IsDisconnected() && (player.IsPlayerCoven() || player.IsNecromancerState());
+    internal static bool CanHoldNecronomicon(PlayerControl player) =>
+        player.IsAlive() && !player.IsDisconnected()
+        && (player.IsPlayerCoven() || player.IsNecromancerState())
+        && (player.IsPlayerCovenTeam() || player.Is(CustomRoles.Soulless));
 
     public static void GiveNecronomicon()
     {
@@ -101,6 +103,11 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
             byte rp = pcList.RandomElement().PlayerId;
             necroHolder = rp;
             GetPlayerById(necroHolder).Notify(GetString("NecronomiconNotification"));
+            SendRPC(necroHolder);
+        }
+        else if (necroHolder != byte.MaxValue)
+        {
+            necroHolder = byte.MaxValue;
             SendRPC(necroHolder);
         }
     }
@@ -120,7 +127,8 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
     {
         foreach (var vote in necroVotes.ToArray())
         {
-            if (!CanHoldNecronomicon(GetPlayerById(vote.Value))) necroVotes.Remove(vote.Key);
+            if (!CanHoldNecronomicon(GetPlayerById(vote.Key)) || !CanHoldNecronomicon(GetPlayerById(vote.Value)))
+                necroVotes.Remove(vote.Key);
         }
 
         if (necroVotes.Count == 0) return;

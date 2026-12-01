@@ -136,6 +136,7 @@ enum CustomRPC : uint
     SyncSpeedrunData = 203,
     SyncDeadPassedMeetingList = 204,
     Necronomicon = 205,
+    NecromancerBorrow = 206,
 }
 public enum Sounds
 {
@@ -833,6 +834,9 @@ internal class RPCHandlerPatch
                 break;
             case CustomRPC.Necronomicon:
                 CovenManager.ReceiveNecroRPC(reader);
+                break;
+            case CustomRPC.NecromancerBorrow:
+                Necromancer.ReceiveBorrowRPC(reader);
                 break;
         }
     }

@@ -63,7 +63,7 @@ internal class Ritualist : CovenManager
     }
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
-        if (target.GetCustomRole().IsCovenTeam())
+        if (target.IsPlayerCovenTeam())
         {
             killer.Notify(GetString("CovenDontKillOtherCoven"));
             return false;
@@ -102,6 +102,11 @@ internal class Ritualist : CovenManager
 
         else if (operate == 2)
         {
+            if (Dreamweaver.IsInsomnia(pc.PlayerId))
+            {
+                pc.ShowInfoMessage(isUI, GetString("Dreamweaver.InsomniaNotification"));
+                return true;
+            }
             /*
             if (TryHideMsg.GetBool())
             {
@@ -135,7 +140,7 @@ internal class Ritualist : CovenManager
             {
                 ChatBufferCover.Send(ChatBufferCover.Kind.Ritual);
             }
-            else if (pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
+            else if (!HostOnlyChatCommand.IsActive && pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
             var role = selected.Value;
             if (RitualLimit[pc.PlayerId] <= 0)
             {

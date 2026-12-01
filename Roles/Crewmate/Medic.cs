@@ -113,7 +113,7 @@ internal class Medic : RoleBase
     public static bool IsProtected(byte id)
         => GlobalProtectedList.Contains(id) && Main.PlayerStates.TryGetValue(id, out var ps) && !ps.IsDead;
 
-    private bool IsProtect(byte id)
+    internal bool IsProtect(byte id)
         => ProtectedList.Contains(id) && Main.PlayerStates.TryGetValue(id, out var ps) && !ps.IsDead;
 
     public bool CheckKillButton() => AbilityLimit > 0;

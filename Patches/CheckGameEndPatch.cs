@@ -347,7 +347,7 @@ class GameEndCheckerForNormal
                             WinnerIds.Add(pc.PlayerId);
                             AdditionalWinnerTeams.Add(AdditionalWinners.Opportunist);
                             break;
-                        case CustomRoles.Pixie when !CheckForConvertedWinner(pc.PlayerId):
+                        case CustomRoles.Pixie when !pc.Is(CustomRoles.Enchanted) && !pc.IsNecromancerState() && !CheckForConvertedWinner(pc.PlayerId):
                             Pixie.PixieWinCondition(pc);
                             break;
                         case CustomRoles.Shaman when pc.IsAlive():

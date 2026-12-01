@@ -51,7 +51,7 @@ public static class RoleAssign
         var neutralFactions = factions.Where(faction => faction.Key is not (CountTypes.Crew or CountTypes.None or CountTypes.OutOfGame))
             .ToArray();
         return neutralFactions.Length == 0
-            || (neutralFactions.Length == 1 && neutralFactions[0].Key.GetNeutralWinningRole().HasValue
+            || (neutralFactions.Length == 1 && (neutralFactions[0].Key == CountTypes.Coven || neutralFactions[0].Key.GetNeutralWinningRole().HasValue)
                 && neutralFactions[0].Count() >= factions[CountTypes.Crew].Count());
     }
 
