@@ -4259,6 +4259,7 @@
   "RitualistEnchantedKnowsCoven": "<color=#ac42f2>附魔者</color>知道谁是<color=#ac42f2>巫师阵营</color>",
   "RitualistEnchantedKnowsEnchanted": "<color=#ac42f2>被附魔者</color>能够互认",
   "RitualistConvertedRitCanTargetCoven": "<color=#ff1919>被转化</color>的大祭司可以对其他巫师举行仪式",
+  "RitualistCanTargetTransformedApocalypse": "可转化已转变的灾厄中立职业",
   "RitualistCommandHelp": "指令用法：/rt [玩家 ID] [职业名]\n示例：/rt 3 诱饵\n玩家 ID 显示在名字前，也可以使用 /id 查看玩家 ID 列表。",
   "RitualistConvertNotif": "你的职业已经被{0}猜到了\n你现在是巫师阵营的一员!",
   "RitualistGuessAddon": "仅仅只是附加职业还不足以完成仪式。\n你必须猜中主职业才能举行仪式！",

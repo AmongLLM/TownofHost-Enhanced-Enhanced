@@ -3844,6 +3844,7 @@
   "RitualistEnchantedKnowsCoven": "<color=#ac42f2>著魔</color> 知道誰是 <color=#ac42f2>巫師陣營</color>",
   "RitualistEnchantedKnowsEnchanted": "<color=#ac42f2>著魔</color> 知道其他的 <color=#ac42f2>著魔</color>玩家",
   "RitualistConvertedRitCanTargetCoven": "<color=#ff1919>被轉化</color>的儀式師可以對其他巫師舉行儀式",
+  "RitualistCanTargetTransformedApocalypse": "可轉化已轉變的災厄中立職業",
   "RitualistCommandHelp": "指令用法：/rt [玩家 ID] [職業名]\n例如：/rt 3 誘餌\n玩家 ID 顯示在名字前，也可以使用 /id 查看玩家 ID 清單。",
   "RitualistConvertNotif": "你的職業被 {0} 賭中了，現在你已成為巫師陣營的一員!",
   "RitualistGuessAddon": "你以為這有那麼容易嗎? 你不能夠透過猜測附加職業來進行儀式。",

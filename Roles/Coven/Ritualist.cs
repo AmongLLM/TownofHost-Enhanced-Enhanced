@@ -41,7 +41,7 @@ internal class Ritualist : CovenManager
         EnchantedKnowsCoven = BooleanOptionItem.Create(Id + 12, "RitualistEnchantedKnowsCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         EnchantedKnowsEnchanted = BooleanOptionItem.Create(Id + 13, "RitualistEnchantedKnowsEnchanted", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         ConvertedRitCanTargetCoven = BooleanOptionItem.Create(Id + 14, "RitualistConvertedRitCanTargetCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
-        TNACanBeRitualed = BooleanOptionItem.Create(Id + 15, "TNACanBeGuessed", false, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
+        TNACanBeRitualed = BooleanOptionItem.Create(Id + 15, "RitualistCanTargetTransformedApocalypse", false, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
     }
     public override void Init()
     {
