@@ -187,16 +187,20 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
 
     public static void NecronomiconCheck()
     {
-        if (IndependentCoven.Enabled) return;
+        if (IndependentCoven.Enabled)
+        {
+            IndependentCoven.UpdateBooks();
+            return;
+        }
         if (!CanHoldNecronomicon(GetPlayerById(necroHolder)))
         {
             GiveNecronomicon();
         }
     }
-    public static bool HasNecronomicon(PlayerControl pc) => pc != null && (IndependentCoven.Enabled
-        ? (pc.IsPlayerCoven() || pc.IsNecromancerState()) && IndependentCoven.GroupOf(pc).HasValue
-        : necroHolder == pc.PlayerId);
+    internal static bool CanKill(PlayerControl pc) => HasNecronomicon(pc) || IndependentCoven.Enabled && IndependentCoven.CanHoldBook(pc);
+
+    public static bool HasNecronomicon(PlayerControl pc) => pc != null && HasNecronomicon(pc.PlayerId);
     public static bool HasNecronomicon(byte playerId) => IndependentCoven.Enabled
-        ? HasNecronomicon(GetPlayerById(playerId)) : necroHolder == playerId;
+        ? IndependentCoven.HasBook(playerId) : necroHolder == playerId;
 
 }

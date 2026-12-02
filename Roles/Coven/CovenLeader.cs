@@ -46,7 +46,7 @@ internal class CovenLeader : CovenManager
         if (killer == null || target == null) return false;
         if (killer.CheckDoubleTrigger(target, () => { Retrain(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !IsAlly(killer, target))
+            if (CanKill(killer) && !IsAlly(killer, target))
             {
                 return true;
             }

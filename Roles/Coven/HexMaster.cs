@@ -247,14 +247,19 @@ internal class HexMaster : CovenManager
             return true;
         }
         */
-        if (!HasNecronomicon(killer))
+        if (!CanKill(killer))
         {
             if (!IsAlly(killer, target)) SetHexed(killer, target);
             return false;
         }
-        if (killer.CheckDoubleTrigger(target, () => { SetHexedNecronomicon(killer, target); }))
+        bool hasBook = HasNecronomicon(killer);
+        if (killer.CheckDoubleTrigger(target, () =>
+            {
+                if (hasBook) SetHexedNecronomicon(killer, target);
+                else if (!IsAlly(killer, target)) SetHexed(killer, target);
+            }))
         {
-            if (HasNecronomicon(killer))
+            if (CanKill(killer))
             {
                 if (IsAlly(killer, target))
                 {

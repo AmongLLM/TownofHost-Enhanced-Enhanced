@@ -555,6 +555,7 @@ internal class StartGameHostPatch
         EndOfSelectRolePatch:
 
             RoundAssignment.SaveResult();
+            IndependentCoven.UpdateBooks(redistribute: true);
 
             try
             {

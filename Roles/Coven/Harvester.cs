@@ -47,11 +47,11 @@ internal class Harvester : CovenManager
         SwapPlayers[playerId] = [];
     }
     public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = KillCooldown.GetFloat();
-    public override bool CanUseKillButton(PlayerControl pc) => HasNecronomicon(pc);
+    public override bool CanUseKillButton(PlayerControl pc) => CanKill(pc);
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !IsAlly(killer, target))
+        if (CanKill(killer) && !IsAlly(killer, target))
         {
             return true;
         }

@@ -139,11 +139,11 @@ internal class Sacrifist : CovenManager
 
     // Sacrifist shouldn't be able to kill at all but if there's solo Sacrifist the game is unwinnable so they can kill when solo
     public override bool CanUseKillButton(PlayerControl pc) => IndependentCoven.Enabled
-        ? HasNecronomicon(pc) : Main.AllAlivePlayerControls.Where(player => player.Is(Custom_Team.Coven)).Count() == 1;
+        ? CanKill(pc) : Main.AllAlivePlayerControls.Where(player => player.Is(Custom_Team.Coven)).Count() == 1;
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !IsAlly(killer, target))
+        if (CanKill(killer) && !IsAlly(killer, target))
         {
             return true;
         }

@@ -109,14 +109,14 @@ internal class PotionMaster : CovenManager
 
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
-        if (!HasNecronomicon(killer))
+        if (!CanKill(killer))
         {
             SetRitual(killer, target);
             return false;
         }
         if (killer.CheckDoubleTrigger(target, () => { SetRitual(killer, target); }))
         {
-            if (HasNecronomicon(killer))
+            if (CanKill(killer))
             {
                 if (IsAlly(killer, target))
                 {

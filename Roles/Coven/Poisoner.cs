@@ -65,14 +65,14 @@ internal class Poisoner : CovenManager
     {
         if (killer.CheckDoubleTrigger(target, () => { SetPoisoned(killer, target); }))
         {
-            if (HasNecronomicon(killer))
+            if (CanKill(killer))
             {
                 if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
                 }
-                if (target.Is(CustomRoles.Bait)) return true;
+                if (!HasNecronomicon(killer) || target.Is(CustomRoles.Bait)) return true;
 
                 killer.SetKillCooldown();
 

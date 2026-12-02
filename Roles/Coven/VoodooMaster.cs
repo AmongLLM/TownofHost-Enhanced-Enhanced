@@ -106,14 +106,14 @@ internal class VoodooMaster : CovenManager
 
     public override bool ForcedCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
-        if (!HasNecronomicon(killer))
+        if (!CanKill(killer))
         {
             SetDoll(killer, target);
             return false;
         }
         if (killer.CheckDoubleTrigger(target, () => { SetDoll(killer, target); }))
         {
-            if (HasNecronomicon(killer))
+            if (CanKill(killer))
             {
                 if (IsAlly(killer, target))
                 {

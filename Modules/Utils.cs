@@ -2526,6 +2526,7 @@ public static class Utils
 
             if (CustomRoles.CopyCat.HasEnabled()) CopyCat.UnAfterMeetingTasks(); // All crew hast to be before this
             if (CustomRoles.Necromancer.HasEnabled()) Necromancer.UnAfterMeetingTasks();
+            IndependentCoven.UpdateBooks(redistribute: true);
         }
         catch (Exception error)
         {

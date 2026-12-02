@@ -57,7 +57,7 @@ internal class Conjurer : CovenManager
         ConjPosition[playerId] = [];
         state[playerId] = ConjState.NormalMark;
     }
-    public override bool CanUseKillButton(PlayerControl pc) => HasNecronomicon(pc);
+    public override bool CanUseKillButton(PlayerControl pc) => CanKill(pc);
     public override void ApplyGameOptions(IGameOptions opt, byte playerId)
     {
         base.ApplyGameOptions(opt, playerId);
@@ -81,7 +81,7 @@ internal class Conjurer : CovenManager
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !IsAlly(killer, target))
+        if (CanKill(killer) && !IsAlly(killer, target))
         {
             return true;
         }

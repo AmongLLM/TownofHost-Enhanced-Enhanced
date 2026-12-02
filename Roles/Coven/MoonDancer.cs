@@ -159,14 +159,15 @@ internal class MoonDancer : CovenManager
         if (killer == null || target == null) return false;
         if (killer.CheckDoubleTrigger(target, () => { SetBatonPass(killer, target); }))
         {
-            if (HasNecronomicon(killer))
+            if (CanKill(killer))
             {
-                var rd = IRandom.Instance;
                 if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("MoonDancerCantBlastOff"));
                     return false;
                 }
+                if (!HasNecronomicon(killer)) return true;
+                var rd = IRandom.Instance;
                 if (rd.Next(0, 100) < BlastOffChance.GetInt())
                 {
                     if (CanBlast(killer, target.PlayerId))

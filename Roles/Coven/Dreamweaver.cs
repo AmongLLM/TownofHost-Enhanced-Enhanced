@@ -182,7 +182,7 @@ internal class Dreamweaver : CovenManager
     {
         if (killer.CheckDoubleTrigger(target, () => { SetDreamwoven(killer, target); }))
         {
-            if (HasNecronomicon(killer))
+            if (CanKill(killer))
             {
                 if (IsAlly(killer, target))
                 {

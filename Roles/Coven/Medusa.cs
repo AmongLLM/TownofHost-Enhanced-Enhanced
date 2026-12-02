@@ -97,8 +97,9 @@ internal class Medusa : CovenManager
         if (killer == null || target == null) return false;
         if (killer.CheckDoubleTrigger(target, () => { SetStoned(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !IsAlly(killer, target))
+            if (CanKill(killer) && !IsAlly(killer, target))
             {
+                if (!HasNecronomicon(killer)) return true;
                 killer.RpcMurderPlayer(target);
                 killer.ResetKillCooldown();
                 killer.SetKillCooldown();

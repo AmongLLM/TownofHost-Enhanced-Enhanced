@@ -53,7 +53,7 @@ internal class Ritualist : CovenManager
         EnchantedPlayers[PlayerId] = [];
         RitualLimit[PlayerId] = MaxRitsPerRound.GetInt();
     }
-    public override bool CanUseKillButton(PlayerControl pc) => HasNecronomicon(pc);
+    public override bool CanUseKillButton(PlayerControl pc) => CanKill(pc);
     public override void OnReportDeadBody(PlayerControl hatsune, NetworkedPlayerInfo miku)
     {
         foreach (var pid in RitualLimit.Keys)

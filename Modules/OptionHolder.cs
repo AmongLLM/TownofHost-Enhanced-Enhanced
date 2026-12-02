@@ -554,6 +554,9 @@ public static class Options
     public static OptionItem CovenHasImpVis;
     public static OptionItem IndependentCovenEnabled;
     public static OptionItem IndependentCovenChance;
+    public static OptionItem IndependentCovenBookEnabled;
+    public static OptionItem IndependentCovenBookCount;
+    public static OptionItem IndependentCovenBookRule;
     public static OptionItem CovenImpVisMode;
     public static OptionItem CovenCanVent;
     public static OptionItem CovenVentMode;
@@ -792,6 +795,17 @@ public static class Options
             .SetGameMode(CustomGameMode.Standard)
             .SetParent(IndependentCovenEnabled)
             .SetValueFormat(OptionFormat.Percent);
+        IndependentCovenBookEnabled = BooleanOptionItem.Create(61012, "IndependentCovenBookEnabled", true, TabGroup.CovenRoles, false)
+            .SetGameMode(CustomGameMode.Standard)
+            .SetParent(IndependentCovenEnabled);
+        IndependentCovenBookCount = IntegerOptionItem.Create(61014, "IndependentCovenBookCount", new(1, 15, 1), 1, TabGroup.CovenRoles, false)
+            .SetGameMode(CustomGameMode.Standard)
+            .SetParent(IndependentCovenBookEnabled);
+        IndependentCovenBookRule = StringOptionItem.Create(61016, "IndependentCovenBookRule",
+            ["IndependentCovenBook.MeetingOrder", "IndependentCovenBook.MostKills", "IndependentCovenBook.FewestKills", "IndependentCovenBook.Random"],
+            (int)IndependentCoven.BookRule.MeetingOrder, TabGroup.CovenRoles, false)
+            .SetGameMode(CustomGameMode.Standard)
+            .SetParent(IndependentCovenBookEnabled);
         CovenHasImpVis = BooleanOptionItem.Create(60028, "CovenHasImpVis", true, TabGroup.CovenRoles, false)
             .SetGameMode(CustomGameMode.Standard)
             .SetHeader(true);

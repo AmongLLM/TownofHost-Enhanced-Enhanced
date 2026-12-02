@@ -73,7 +73,7 @@ internal class Illusionist : CovenManager
     {
         if (killer.CheckDoubleTrigger(target, () => { SetIllusioned(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !IsAlly(killer, target))
+            if (CanKill(killer) && !IsAlly(killer, target))
             {
                 return true;
             }
