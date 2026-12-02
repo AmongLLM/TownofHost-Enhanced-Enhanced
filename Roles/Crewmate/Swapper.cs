@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using TOHE.Modules.ChatManager;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using UnityEngine;
 using static TOHE.CheckForEndVotingPatch;
 using static TOHE.Translator;
@@ -256,10 +257,35 @@ internal class Swapper : RoleBase
         if (!Vote.TryGetValue(pc.PlayerId, out var tid1) || !VoteTwo.TryGetValue(pc.PlayerId, out var tid2)) return;
         if (tid1 == 253 || tid2 == 253 || tid1 == tid2) return;
 
-        var target1 = Utils.GetPlayerById(tid1);
-        var target2 = Utils.GetPlayerById(tid2);
+        var target1 = GetPlayerById(tid1);
+        if (target1 != null && target1.Is(CustomRoles.VoodooMaster))
+        {
+            var voodooMaster = target1;
+            var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+            if (doll != null)
+            {
+                target1 = doll;
+                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+            }
+        }
+        var target2 = GetPlayerById(tid2);
+        if (target2 != null && target2.Is(CustomRoles.VoodooMaster))
+        {
+            var voodooMaster = target2;
+            var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+            if (doll != null)
+            {
+                target2 = doll;
+                SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+            }
+        }
 
         if (target1 == null || target2 == null || !target1.IsAlive() || !target2.IsAlive()) return;
+        if (target1.PlayerId == target2.PlayerId)
+        {
+            ResultSent.Add(pid);
+            return;
+        }
 
         List<byte> templist = [];
 

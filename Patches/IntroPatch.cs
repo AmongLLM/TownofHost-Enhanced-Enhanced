@@ -604,6 +604,17 @@ class BeginCrewmatePatch
 #endif
             return false;
         }
+        else if (PlayerControl.LocalPlayer.IsPlayerCoven())
+        {
+            var covTeam = new Il2CppSystem.Collections.Generic.List<PlayerControl>();
+            covTeam.Add(PlayerControl.LocalPlayer);
+            foreach (var pc in Main.AllAlivePlayerControls)
+            {
+                if (pc.IsPlayerCoven() && pc != PlayerControl.LocalPlayer)
+                    covTeam.Add(pc);
+            }
+            teamToDisplay = covTeam;
+        }
         else if (PlayerControl.LocalPlayer.IsNeutralApocalypse())
         {
             var apocTeam = new Il2CppSystem.Collections.Generic.List<PlayerControl>();
@@ -668,6 +679,13 @@ class BeginCrewmatePatch
                 __instance.ImpostorText.gameObject.SetActive(true);
                 __instance.ImpostorText.text = GetString("SubText.Crewmate");
                 break;
+            case Custom_Team.Coven:
+                __instance.TeamTitle.text = GetString("TeamCoven");
+                __instance.TeamTitle.color = __instance.BackgroundBar.material.color = new Color32(172, 66, 242, byte.MaxValue);
+                PlayerControl.LocalPlayer.Data.Role.IntroSound = GetIntroSound(RoleTypes.Phantom);
+                __instance.ImpostorText.gameObject.SetActive(true);
+                __instance.ImpostorText.text = GetString("SubText.Coven");
+                break;
             case Custom_Team.Neutral:
                 __instance.ImpostorText.gameObject.SetActive(true);
                 if (Options.UniqueNeutralRevealScreen.GetBool())
@@ -708,12 +726,16 @@ class BeginCrewmatePatch
             case CustomRoles.DetectiveTOHE:
                 PlayerControl.LocalPlayer.Data.Role.IntroSound = GetIntroSound(RoleTypes.Detective);
                 break;
+            case CustomRoles.CovenLeader:
             case CustomRoles.JudgeTOHE:
                 PlayerControl.LocalPlayer.Data.Role.IntroSound = GetIntroSound(RoleTypes.Judge);
                 break;
             case CustomRoles.ViperTOHE:
                 PlayerControl.LocalPlayer.Data.Role.IntroSound = GetIntroSound(RoleTypes.Viper);
                 break;
+            case CustomRoles.Celebrity:
+            case CustomRoles.Sacrifist:
+            case CustomRoles.Poisoner:
             case CustomRoles.NoisemakerTOHE:
                 PlayerControl.LocalPlayer.Data.Role.IntroSound = GetIntroSound(RoleTypes.Noisemaker);
                 break;
@@ -728,9 +750,10 @@ class BeginCrewmatePatch
 
             case CustomRoles.Terrorist:
             case CustomRoles.Bomber:
+            case CustomRoles.Conjurer:
                 var sound = ShipStatus.Instance.CommonTasks.FirstOrDefault(task => task.TaskType == TaskTypes.FixWiring)
-                .MinigamePrefab.OpenSound;
-                PlayerControl.LocalPlayer.Data.Role.IntroSound = sound;
+                    ?.MinigamePrefab?.OpenSound;
+                if (sound != null) PlayerControl.LocalPlayer.Data.Role.IntroSound = sound;
                 break;
 
             case CustomRoles.Workaholic:
@@ -903,6 +926,16 @@ class BeginImpostorPatch
             return false;
         }
 
+        if (role.IsCoven())
+        {
+            yourTeam = new();
+            yourTeam.Add(PlayerControl.LocalPlayer);
+            foreach (var pc in Main.AllPlayerControls.Where(x => !x.AmOwner)) yourTeam.Add(pc);
+            __instance.BeginCrewmate(yourTeam);
+            __instance.overlayHandle.color = new Color32(172, 66, 242, byte.MaxValue);
+            return false;
+        }
+
         BeginCrewmatePatch.Prefix(__instance, ref yourTeam);
         return true;
     }
@@ -932,6 +965,21 @@ class IntroCutsceneDestroyPatch
                 PlayerControl.LocalPlayer.Data.Role.AffectedByLightAffectors = false;
 
                 foreach (var target in PlayerControl.AllPlayerControls.GetFastEnumerator())
+                {
+                    // Set all players as killable players
+                    target.Data.Role.CanBeKilled = true;
+
+                    // When target is impostor, set name color as white
+                    target.cosmetics.SetNameColor(Color.white);
+                    target.Data.Role.NameColor = Color.white;
+                }
+            }
+
+            if (Main.PlayerStates[PlayerControl.LocalPlayer.PlayerId].IsNecromancer)
+            {
+                PlayerControl.LocalPlayer.Data.Role.AffectedByLightAffectors = false;
+
+                foreach (var target in PlayerControl.AllPlayerControls.GetFastEnumerator().Where(x => !x.IsPlayerCoven()))
                 {
                     // Set all players as killable players
                     target.Data.Role.CanBeKilled = true;

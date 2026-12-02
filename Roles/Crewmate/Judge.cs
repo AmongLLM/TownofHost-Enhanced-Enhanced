@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using TOHE.Modules.ChatManager;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Double;
 using UnityEngine;
 using static TOHE.Translator;
@@ -30,12 +31,14 @@ internal class Judge : RoleBase
     private static OptionItem CanTrialSidekick;
     private static OptionItem CanTrialInfected;
     private static OptionItem CanTrialContagious;
+    private static OptionItem CanTrialEnchanted;
     private static OptionItem CanTrialCrewKilling;
     private static OptionItem CanTrialNeutralB;
     private static OptionItem CanTrialNeutralK;
     private static OptionItem CanTrialNeutralE;
     private static OptionItem CanTrialNeutralC;
     private static OptionItem CanTrialNeutralA;
+    private static OptionItem CanTrialCoven;
 
     private static readonly Dictionary<byte, int> TrialLimitMeeting = [];
 
@@ -51,12 +54,14 @@ internal class Judge : RoleBase
         CanTrialSidekick = BooleanOptionItem.Create(Id + 19, "JudgeCanTrialSidekick", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialInfected = BooleanOptionItem.Create(Id + 20, "JudgeCanTrialInfected", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialContagious = BooleanOptionItem.Create(Id + 21, "JudgeCanTrialContagious", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
+        CanTrialEnchanted = BooleanOptionItem.Create(Id + 24, "JudgeCanTrialEnchanted", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialCrewKilling = BooleanOptionItem.Create(Id + 13, "JudgeCanTrialnCrewKilling", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialNeutralB = BooleanOptionItem.Create(Id + 14, "JudgeCanTrialNeutralB", false, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialNeutralE = BooleanOptionItem.Create(Id + 17, "JudgeCanTrialNeutralE", false, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialNeutralC = BooleanOptionItem.Create(Id + 18, "JudgeCanTrialNeutralC", false, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialNeutralK = BooleanOptionItem.Create(Id + 15, "JudgeCanTrialNeutralK", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         CanTrialNeutralA = BooleanOptionItem.Create(Id + 22, "JudgeCanTrialNeutralA", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
+        CanTrialCoven = BooleanOptionItem.Create(Id + 23, "JudgeCanTrialCoven", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge]);
         TryHideMsg = BooleanOptionItem.Create(Id + 11, "JudgeTryHideMsg", true, TabGroup.CrewmateRoles, false).SetParent(Options.CustomRoleSpawnChances[CustomRoles.Judge])
             .SetColor(Color.green);
     }
@@ -110,6 +115,11 @@ internal class Judge : RoleBase
         }
         else if (operate == 2)
         {
+            if (Dreamweaver.IsInsomnia(pc.PlayerId))
+            {
+                pc.ShowInfoMessage(isUI, GetString("Dreamweaver.InsomniaNotification"));
+                return true;
+            }
 
             if (TryHideMsg.GetBool())
             {
@@ -135,6 +145,7 @@ internal class Judge : RoleBase
                 if (AbilityLimit < 1)
                 {
                     pc.ShowInfoMessage(isUI, GetString("JudgeTrialMaxGameMsg"));
+                    return true;
                 }
                 if (Jailer.IsTarget(target.PlayerId))
                 {
@@ -186,12 +197,14 @@ internal class Judge : RoleBase
                 else if (target.Is(CustomRoles.Infected) && CanTrialInfected.GetBool()) judgeSuicide = false;
                 else if (target.Is(CustomRoles.Contagious) && CanTrialContagious.GetBool()) judgeSuicide = false;
                 else if (target.Is(CustomRoles.Charmed) && CanTrialCharmed.GetBool()) judgeSuicide = false;
+                else if (target.Is(CustomRoles.Enchanted) && CanTrialEnchanted.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsCrewKiller() && CanTrialCrewKilling.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsNK() && CanTrialNeutralK.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsNB() && CanTrialNeutralB.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsNE() && CanTrialNeutralE.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsNC() && CanTrialNeutralC.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsNA() && CanTrialNeutralA.GetBool()) judgeSuicide = false;
+                else if (target.GetCustomRole().IsCoven() && CanTrialCoven.GetBool()) judgeSuicide = false;
                 else if (target.GetCustomRole().IsImpostor()) judgeSuicide = false;
                 else
                 {
@@ -200,8 +213,9 @@ internal class Judge : RoleBase
                 }
 
             SkipToPerform:
-                var dp = judgeSuicide ? pc : target;
-                target = dp;
+                if (GameStates.IsProceeding) return true;
+
+                var dp = judgeSuicide ? pc : VoodooMaster.RedirectMeetingEffect(target);
 
                 string Name = dp.GetRealName();
 
@@ -209,19 +223,18 @@ internal class Judge : RoleBase
                 AbilityLimit--;
                 SendSkillRPC();
 
-                if (!GameStates.IsProceeding)
-                    _ = new LateTask(() =>
-                    {
-                        dp.SetDeathReason(PlayerState.DeathReason.Trialed);
-                        dp.SetRealKiller(pc);
-                        GuessManager.RpcGuesserMurderPlayer(dp);
+                _ = new LateTask(() =>
+                {
+                    dp.SetDeathReason(PlayerState.DeathReason.Trialed);
+                    dp.SetRealKiller(pc);
+                    GuessManager.RpcGuesserMurderPlayer(dp);
 
-                        Main.PlayersDiedInMeeting.Add(dp.PlayerId);
-                        MurderPlayerPatch.AfterPlayerDeathTasks(pc, dp, true);
+                    Main.PlayersDiedInMeeting.Add(dp.PlayerId);
+                    MurderPlayerPatch.AfterPlayerDeathTasks(pc, dp, true);
 
-                        _ = new LateTask(() => { SendMessage(string.Format(GetString("Judge_TrialKill"), Name), 255, ColorString(GetRoleColor(CustomRoles.Judge), GetString("Judge_TrialKillTitle")), true); }, 0.6f, "Guess Msg");
+                    _ = new LateTask(() => { SendMessage(string.Format(GetString("Judge_TrialKill"), Name), 255, ColorString(GetRoleColor(CustomRoles.Judge), GetString("Judge_TrialKillTitle")), true); }, 0.6f, "Guess Msg");
 
-                    }, 0.2f, "Trial Kill");
+                }, 0.2f, "Trial Kill");
             }
         }
         return true;

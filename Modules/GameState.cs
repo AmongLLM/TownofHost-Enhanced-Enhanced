@@ -27,6 +27,8 @@ public class PlayerState(byte playerId)
 #pragma warning restore IDE1006
     public TaskState taskState = new();
     public bool IsBlackOut { get; set; } = false;
+    public bool IsNecromancer { get; set; } = false;
+    public CustomRoles NecromancerBorrowedRole { get; set; } = CustomRoles.NotAssigned;
     public (DateTime, byte) RealKiller = (DateTime.MinValue, byte.MaxValue);
     public PlainShipRoom LastRoom = null;
     public bool HasSpawned { get; set; } = false;
@@ -35,8 +37,10 @@ public class PlayerState(byte playerId)
 
     public void SetMainRole(CustomRoles role)
     {
+        IsNecromancer = role == CustomRoles.Necromancer || (IsNecromancer && role == NecromancerBorrowedRole);
+        if (role != NecromancerBorrowedRole) NecromancerBorrowedRole = CustomRoles.NotAssigned;
         MainRole = role;
-        countTypes = role.GetCountTypes();
+        countTypes = IsNecromancer ? CountTypes.Coven : role.GetCountTypes();
         RoleClass = role.CreateRoleClass();
 
         var pc = PlayerId.GetPlayer();
@@ -59,6 +63,7 @@ public class PlayerState(byte playerId)
                 }
             }
         }
+
         // check for role addon
         if (pc.Is(CustomRoles.Madmate))
         {
@@ -113,6 +118,10 @@ public class PlayerState(byte playerId)
             countTypes = CountTypes.OutOfGame;
         }
 
+        if (pc.Is(CustomRoles.Enchanted))
+        {
+            countTypes = CountTypes.Coven;
+        }
     }
     public void SetSubRole(CustomRoles role, PlayerControl pc = null)
     {
@@ -140,6 +149,9 @@ public class PlayerState(byte playerId)
 
         if (role.IsConverted())
         {
+            // An original-count conversion must not inherit the previous Enchanted count.
+            if (role != CustomRoles.Enchanted && SubRoles.Contains(CustomRoles.Enchanted))
+                countTypes = IsNecromancer ? CountTypes.Coven : MainRole.GetCountTypes();
             SubRoles.RemoveAll(AddON => AddON != role && AddON.IsConverted());
             SubRoles.Remove(CustomRoles.Rascal);
             SubRoles.Remove(CustomRoles.Loyal);
@@ -212,12 +224,16 @@ public class PlayerState(byte playerId)
             case CustomRoles.Soulless:
                 countTypes = CountTypes.OutOfGame;
                 break;
+
+            case CustomRoles.Enchanted:
+                countTypes = CountTypes.Coven;
+                break;
         }
     }
     public void RemoveSubRole(CustomRoles addOn)
     {
-        if (SubRoles.Contains(addOn))
-            SubRoles.Remove(addOn);
+        if (SubRoles.Remove(addOn) && addOn == CustomRoles.Enchanted)
+            countTypes = IsNecromancer ? CountTypes.Coven : MainRole.GetCountTypes();
 
         if (CustomRoleManager.AddonClasses.TryGetValue(addOn, out var IAddon))
         {
@@ -308,6 +324,7 @@ public class PlayerState(byte playerId)
         Armageddon,
         Sacrificed,
         OutOfTime,
+        BlastedOff,
 
         //Please add all new roles with deathreason & new deathreason in Utils.DeathReasonIsEnable();
         etc = -1,

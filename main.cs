@@ -375,6 +375,9 @@ public class Main : BasePlugin
                     case Custom_Team.Impostor:
                         roleColors.TryAdd(role, "#ff1919");
                         break;
+                    case Custom_Team.Coven:
+                        roleColors.TryAdd(role, "#ac42f2");
+                        break;
                     default:
                         break;
                 }
@@ -857,20 +860,16 @@ public enum CustomRoles
     Glitch,
     God,
     Hater,
-    HexMaster,
-    Huntsman,
+    Huntsman = 190,
     Imitator,
     Infectious,
     Innocent,
     Jackal,
     Jester,
-    Jinx,
-    Juggernaut,
+    Juggernaut = 197,
     Lawyer,
     Maverick,
-    Medusa,
-    Necromancer,
-    Opportunist,
+    Opportunist = 202,
     Pelican,
     Pestilence,
     Pickpocket,
@@ -878,9 +877,7 @@ public enum CustomRoles
     Pixie,
     PlagueBearer,
     PlagueDoctor,
-    Poisoner,
-    PotionMaster,
-    Provocateur,
+    Provocateur = 212,
     PunchingBag,
     Pursuer,
     Pyromaniac,
@@ -913,8 +910,26 @@ public enum CustomRoles
     Workaholic,
     Wraith,
 
+    // Coven. Preserve the serialized IDs of roles moved from Neutral.
+    Coven = 247,
+    Conjurer = 248,
+    CovenLeader = 249,
+    Dreamweaver = 250,
+    Harvester = 251,
+    HexMaster = 189,
+    Illusionist = 252,
+    Jinx = 196,
+    Medusa = 200,
+    MoonDancer = 253,
+    Necromancer = 201,
+    Poisoner = 210,
+    PotionMaster = 211,
+    Ritualist = 254,
+    Sacrifist = 255,
+    VoodooMaster = 256,
+
     //two-way camp
-    Mini,
+    Mini = 244,
 
     //FFA
     Killer,
@@ -959,7 +974,8 @@ public enum CustomRoles
     DoubleShot,
     Eavesdropper,
     Egoist,
-    Evader,
+    Enchanted = 579,
+    Evader = 520,
     EvilSpirit,
     Flash,
     Fool,
@@ -1087,6 +1103,7 @@ public enum CustomWinner
     Doppelganger = CustomRoles.Doppelganger,
     Solsticer = CustomRoles.Solsticer,
     Apocalypse = CustomRoles.Apocalypse,
+    Coven = CustomRoles.Coven,
 }
 public enum AdditionalWinners
 {

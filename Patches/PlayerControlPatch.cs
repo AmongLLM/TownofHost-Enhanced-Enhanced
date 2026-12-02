@@ -13,6 +13,7 @@ using TOHE.Roles.AddOns.Crewmate;
 using TOHE.Roles.AddOns.Impostor;
 using TOHE.Roles.Core;
 using TOHE.Roles.Core.AssignManager;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
 using TOHE.Roles.Double;
 using TOHE.Roles.Impostor;
@@ -84,6 +85,12 @@ class CheckMurderPatch
 
         if (CheckForInvalidMurdering(killer, target, true) == false)
         {
+            return false;
+        }
+        if (Poisoner.TryConsumeRoleblock(killer))
+        {
+            killer.ResetKillCooldown();
+            killer.SetKillCooldown();
             return false;
         }
 
@@ -617,6 +624,11 @@ public static class CheckShapeshiftPatch
             logger.Info("Shapeshifting canceled because shapeshifter is dead");
             return false;
         }
+        if (Dreamweaver.IsInsomnia(instance.PlayerId) && (instance != target || Main.UnShapeShifter.Contains(instance.PlayerId)))
+        {
+            instance.Notify(GetString("Dreamweaver.InsomniaNotification"));
+            return false;
+        }
         //if (!instance.Is(CustomRoles.Glitch) && instance.Data.Role.Role != RoleTypes.Shapeshifter && instance.GetCustomRole().GetVNRole() != CustomRoles.Shapeshifter)
         //{
         //    logger.Info("Shapeshifting canceled because the shapeshifter is not a shapeshifter");
@@ -652,6 +664,11 @@ public static class CheckShapeshiftPatch
         if (Pelican.IsEaten(instance.PlayerId))
         {
             logger.Info($"Cancel shapeshifting because {instance.GetRealName()} is eaten by Pelican");
+            return false;
+        }
+        if ((instance != target || Main.UnShapeShifter.Contains(instance.PlayerId)) && Poisoner.TryConsumeRoleblock(instance))
+        {
+            instance.RpcResetAbilityCooldown();
             return false;
         }
 
@@ -698,7 +715,8 @@ class ShapeshiftPatch
         if (GameStates.IsHideNSeek) return;
         if (!shapeshifting) Camouflage.RpcSetSkin(__instance);
 
-        shapeshifter.GetRoleClass()?.OnShapeshift(shapeshifter, target, animate, shapeshifting);
+        if (!Dreamweaver.IsInsomnia(shapeshifter.PlayerId))
+            shapeshifter.GetRoleClass()?.OnShapeshift(shapeshifter, target, animate, shapeshifting);
 
         if (!shapeshifter.Is(CustomRoles.Glitch) && !Main.MeetingIsStarted)
         {
@@ -1134,6 +1152,8 @@ class FixedUpdateInNormalGamePatch
 
             DoubleTrigger.OnFixedUpdate(player);
             KillTimerManager.FixedUpdate(player);
+            if (player.AmOwner && GameStates.IsInTask && !GameStates.IsEnded && Options.CurrentGameMode == CustomGameMode.Standard)
+                CovenManager.NecronomiconCheck();
 
             //Mini's count down needs to be done outside if intask if we are counting meeting time
             if (GameStates.IsInGame && player.GetRoleClass() is Mini min)
@@ -1298,6 +1318,14 @@ class FixedUpdateInNormalGamePatch
                     RoleText.text = Overseer.GetRandomRole(PlayerControl.LocalPlayer.PlayerId); // random role for revealed trickster
                     RoleText.text += TaskState.GetTaskState(); // random task count for revealed trickster
                 }
+                if (!PlayerControl.LocalPlayer.Data.IsDead && Overseer.IsRevealedPlayer(PlayerControl.LocalPlayer, __instance) && Illusionist.IsCovIllusioned(__instance.PlayerId))
+                {
+                    RoleText.text = Overseer.GetRandomRole(PlayerControl.LocalPlayer.PlayerId);
+                    RoleText.text += TaskState.GetTaskState();
+                }
+                if (!PlayerControl.LocalPlayer.Data.IsDead && Overseer.IsRevealedPlayer(PlayerControl.LocalPlayer, __instance) && Illusionist.IsNonCovIllusioned(__instance.PlayerId))
+                    RoleText.text = Utils.GetIllusionistCovenRoleText();
+
 
                 if (!AmongUsClient.Instance.IsGameStarted && AmongUsClient.Instance.NetworkMode != NetworkModes.FreePlay)
                 {
@@ -1368,10 +1396,17 @@ class FixedUpdateInNormalGamePatch
 
                 Suffix.Append(Radar.GetPlayerArrow(seer, target, isForMeeting: false));
 
+                Suffix.Append(Necromancer.NecromancerReminder(seer, target, isForMeeting: false));
+                Suffix.Append(CopyCat.CopycatReminder(seer, target, isForMeeting: false));
+
                 if (seerRole.IsImpostor() && target.GetPlayerTaskState().IsTaskFinished)
                 {
                     if (target.Is(CustomRoles.Snitch) && target.Is(CustomRoles.Madmate))
                         Mark.Append(Utils.ColorString(Utils.GetRoleColor(CustomRoles.Impostor), "★"));
+                }
+                if ((seer.IsPlayerCoven() && target.IsPlayerCoven()) && (CovenManager.HasNecronomicon(target)))
+                {
+                    Mark.Append(Utils.ColorString(Utils.GetRoleColor(CustomRoles.Coven), "♣"));
                 }
 
                 if (target.Is(CustomRoles.Cyber) && Cyber.CyberKnown.GetBool())
@@ -1548,6 +1583,16 @@ class CoEnterVentPatch
         }
         RejectedVentEntries.Remove(playerId);
 
+        bool roleblocked = Poisoner.IsRoleblocked(playerId) && __instance.myPlayer.CanUseVents()
+            && Poisoner.TryConsumeRoleblock(__instance.myPlayer);
+        if (roleblocked || Dreamweaver.IsInsomnia(playerId))
+        {
+            if (roleblocked) __instance.myPlayer.RpcResetAbilityCooldown();
+            RejectedVentEntries.Add(playerId);
+            _ = new LateTask(() => __instance?.RpcBootFromVent(id), 0.5f, "Prevent Enter Vents");
+            return true;
+        }
+
         if (Options.CurrentGameMode == CustomGameMode.CandR)
         {
             CoExitVentPatch.ExitingPlayers.Remove(playerId);
@@ -1615,7 +1660,7 @@ class EnterVentPatch
         if (!AmongUsClient.Instance.AmHost) return;
         if (pc.IsAlive() && VentSystemDeterioratePatch.VentingDisabledIn1v1)
             CoEnterVentPatch.RejectedVentEntries.Add(pc.PlayerId);
-        if (CoEnterVentPatch.RejectedVentEntries.Contains(pc.PlayerId)) return;
+        if (CoEnterVentPatch.RejectedVentEntries.Contains(pc.PlayerId) || Dreamweaver.IsInsomnia(pc.PlayerId)) return;
 
         pc.GetRoleClass()?.OnEnterVent(pc, __instance);
 
@@ -1652,7 +1697,7 @@ class CoExitVentPatch
             __result = AfterExitVent(__result, player, context).WrapToIl2Cpp();
         }
 
-        if (!CoEnterVentPatch.RejectedVentEntries.Remove(player.PlayerId))
+        if (!CoEnterVentPatch.RejectedVentEntries.Remove(player.PlayerId) && !Dreamweaver.IsInsomnia(player.PlayerId))
             player.GetRoleClass()?.OnExitVent(player, id);
 
         _ = new LateTask(() => { player?.RpcSetVentInteraction(); }, 0.8f, $"Set vent interaction after exit vent {player?.PlayerId}", shoudLog: false);
@@ -1740,7 +1785,7 @@ class PlayerControlCompleteTaskPatch
                             break;
 
                         case CustomRoles.Madmate when taskState.IsTaskFinished && player.Is(CustomRoles.Snitch):
-                            foreach (var impostor in Main.AllAlivePlayerControls.Where(pc => pc.Is(Custom_Team.Impostor)).ToArray())
+                            foreach (var impostor in Main.AllAlivePlayerControls.Where(pc => pc.Is(Custom_Team.Impostor) && !Main.PlayerStates[pc.PlayerId].IsNecromancer).ToArray())
                             {
                                 NameColorManager.Add(impostor.PlayerId, player.PlayerId, "#ff1919");
                             }

@@ -32,6 +32,18 @@ class ChatBubbleSetNamePatch
             __instance.NameText.color = Color.white;
         }
 
+        if (Main.PlayerStates.ContainsKey(seer.PlayerId) && Main.PlayerStates[seer.PlayerId].IsNecromancer)
+        {
+            // When target is impostor, set name color as white
+            __instance.NameText.color = Color.white;
+        }
+
+        if (Main.PlayerStates.ContainsKey(target.PlayerId) && Main.PlayerStates[target.PlayerId].IsNecromancer)
+        {
+            // When target is impostor, set name color as white
+            __instance.NameText.color = Color.white;
+        }
+
         if (Main.DarkTheme.Value)
         {
             if (isDead)

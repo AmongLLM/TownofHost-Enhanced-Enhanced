@@ -17,6 +17,7 @@ internal class Consigliere : RoleBase
 
     private static OptionItem KillCooldown;
     private static OptionItem DivinationMaxCount;
+    private static OptionItem ImpsCanSeeReveals;
 
     private static readonly Dictionary<byte, int> DivinationCount = [];
     private static readonly Dictionary<byte, HashSet<byte>> DivinationTarget = [];
@@ -28,6 +29,7 @@ internal class Consigliere : RoleBase
             .SetValueFormat(OptionFormat.Seconds);
         DivinationMaxCount = IntegerOptionItem.Create(Id + 11, "ConsigliereDivinationMaxCount", new(1, 15, 1), 5, TabGroup.ImpostorRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Consigliere])
             .SetValueFormat(OptionFormat.Times);
+        ImpsCanSeeReveals = BooleanOptionItem.Create(Id + 12, "ConsigliereImpsCanSeeReveals", true, TabGroup.ImpostorRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Consigliere]);
     }
     public override void Init()
     {
@@ -112,6 +114,17 @@ internal class Consigliere : RoleBase
                 IsWatch = true;
         });
         return IsWatch;
+    }
+    public static bool ImpKnowRoleTarget(PlayerControl imp, PlayerControl target)
+    {
+        if (imp == null || !imp.IsPlayerImpostorTeam()) return false;
+        if (!ImpsCanSeeReveals.GetBool()) return false;
+        bool result = false;
+        foreach (var cs in DivinationTarget.Keys)
+        {
+            if (DivinationTarget[cs].Contains(target.PlayerId)) result = true;
+        }
+        return result;
     }
     public override string GetProgressText(byte playerId, bool comms)
         => Utils.ColorString(DivinationCount[playerId] > 0 ? Utils.GetRoleColor(CustomRoles.Consigliere).ShadeColor(0.25f) : Color.gray, DivinationCount.TryGetValue(playerId, out var shotLimit) ? $"({shotLimit})" : "Invalid");

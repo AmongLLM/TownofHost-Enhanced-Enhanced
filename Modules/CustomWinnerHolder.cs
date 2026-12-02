@@ -74,9 +74,21 @@ public static class CustomWinnerHolder
                 case CustomRoles.Contagious:
                     ResetAndSetWinner(CustomWinner.Virus);
                     return true;
+                case CustomRoles.Enchanted:
+                    ResetAndSetWinner(CustomWinner.Coven);
+                    WinnerIds.UnionWith(Main.AllPlayerControls.Where(IsCovenWinner).Select(pc => pc.PlayerId));
+                    return true;
             }
         }
         return false;
+    }
+
+    internal static bool IsCovenWinner(PlayerControl pc)
+    {
+        var state = Main.PlayerStates[pc.PlayerId];
+        return pc.Is(CustomRoles.Enchanted)
+            || (state.countTypes == CountTypes.Coven && state.IsPlayerCovenTeam())
+            || (pc.Is(CustomRoles.Soulless) && (pc.IsPlayerCoven() || state.IsNecromancer));
     }
 
     public static MessageWriter WriteTo(MessageWriter writer)

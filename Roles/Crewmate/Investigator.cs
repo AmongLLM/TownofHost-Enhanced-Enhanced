@@ -1,5 +1,6 @@
 using AmongUs.GameOptions;
 using Hazel;
+using TOHE.Roles.Coven;
 using UnityEngine;
 using static TOHE.Options;
 
@@ -142,8 +143,11 @@ internal class Investigator : RoleBase
         if (!InvestigatedList.TryGetValue(seer.PlayerId, out var targetList)) return string.Empty;
         if (!targetList.Contains(target.PlayerId)) return string.Empty;
 
-        if (target.HasKillButton() || CopyCat.playerIdList.Contains(target.PlayerId)) return "#FF1919";
-        else return "#8CFFFF";
+        bool hasKillButton = target.HasKillButton() || CopyCat.playerIdList.Contains(target.PlayerId);
+        if (Illusionist.IsCovIllusioned(target.PlayerId) || Illusionist.IsNonCovIllusioned(target.PlayerId))
+            hasKillButton = !hasKillButton;
+
+        return hasKillButton ? "#FF1919" : "#8CFFFF";
     }
     public override void OnReportDeadBody(PlayerControl reporter, NetworkedPlayerInfo target)
     {

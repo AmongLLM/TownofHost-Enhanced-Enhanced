@@ -1,8 +1,12 @@
 using AmongUs.GameOptions;
 using System;
 using TOHE.Roles.AddOns.Common;
+using TOHE.Roles.AddOns.Crewmate;
+using TOHE.Roles.AddOns.Impostor;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
+using TOHE.Roles.Double;
 using TOHE.Roles.Neutral;
 using static TOHE.Roles.Core.CustomRoleManager;
 
@@ -294,6 +298,14 @@ public static class CustomRolesHelper
             CustomRoles.Phantom or CustomRoles.Viper;
     }
 
+    public static bool IsCoven(this CustomRoles role)
+    {
+        return role.GetStaticRoleClass().ThisRoleType is
+            Custom_RoleType.CovenKilling or
+            Custom_RoleType.CovenPower or
+            Custom_RoleType.CovenTrickery or
+            Custom_RoleType.CovenUtility;
+    }
     public static bool IsAbleToBeSidekicked(this CustomRoles role)
         => role.GetDYRole() == RoleTypes.Impostor && !role.IsImpostor() && !role.IsRecruitingRole();
 
@@ -303,7 +315,8 @@ public static class CustomRolesHelper
             CustomRoles.Cultist or
             CustomRoles.Necromancer or
             CustomRoles.Virus or
-            CustomRoles.Spiritcaller;
+            CustomRoles.Spiritcaller or
+            CustomRoles.Ritualist;
 
     public static bool IsMadmate(this CustomRoles role)
     {
@@ -319,7 +332,8 @@ public static class CustomRolesHelper
             CustomRoles.Infected or
             CustomRoles.Contagious or
             CustomRoles.Soulless or
-            CustomRoles.Madmate;
+            CustomRoles.Madmate or
+            CustomRoles.Enchanted;
 
     public static bool IsNotKnightable(this CustomRoles role)
     {
@@ -363,9 +377,13 @@ public static class CustomRolesHelper
             or CustomRoles.Infected
             or CustomRoles.Contagious
             or CustomRoles.Rascal
-            or CustomRoles.Soulless;
+            or CustomRoles.Soulless
+            or CustomRoles.Enchanted;
     }
 
+    public static bool IsBetrayalAddonV2(this CustomRoles role)
+        => (role.IsBetrayalAddon() && role is not CustomRoles.Rascal)
+            || role is CustomRoles.Admired;
     public static bool IsImpOnlyAddon(this CustomRoles role)
     {
         return role is CustomRoles.Mare or
@@ -378,6 +396,125 @@ public static class CustomRolesHelper
             CustomRoles.Circumvent or
             CustomRoles.Swift;
     }
+
+    public static CustomRoles GetBetrayalAddon(this PlayerControl pc, bool forRecruiter = false)
+    {
+        //Soulless and Egoist are excluded because they don't actually change player's team.
+        List<CustomRoles> BTAddonList = pc.GetCustomSubRoles().Where(x => x.IsBetrayalAddonV2() && x is not CustomRoles.Soulless and not CustomRoles.Egoist).ToList();
+
+        //Get player's betrayal add-on,NotAssigned if player doesn't have betrayal addon
+        var addon = BTAddonList.Any() ? BTAddonList.FirstOrDefault() : CustomRoles.NotAssigned;
+
+        //for recruiting roles to get their respective betrayal add-on
+        if (forRecruiter)
+        {
+            //if (addon is CustomRoles.Narc) return CustomRoles.Admired;
+            if (addon is CustomRoles.NotAssigned)
+            {
+                if (Main.PlayerStates[pc.PlayerId].IsNecromancer) return CustomRoles.Enchanted;
+                return pc.GetCustomRole() switch //default addon for recruiting roles
+                {
+                    CustomRoles.Admirer => CustomRoles.Admired,
+                    CustomRoles.Gangster or CustomRoles.Godfather => CustomRoles.Madmate,
+                    CustomRoles.CursedSoul => CustomRoles.Soulless,
+                    CustomRoles.Cultist => CustomRoles.Charmed,
+                    CustomRoles.Infectious => CustomRoles.Infected,
+                    CustomRoles.Jackal => CustomRoles.Recruit,
+                    CustomRoles.Virus => CustomRoles.Contagious,
+                    CustomRoles.Ritualist => CustomRoles.Enchanted,
+                    _ => addon
+                };
+            }
+        }
+
+        return addon;
+    }
+
+    public static bool CanBeRecruitedBy(this PlayerControl target, PlayerControl recruiter)
+    {
+        var addon = recruiter.GetBetrayalAddon(forRecruiter: true);
+        //Mini shouldn't be recruited
+        if (target.GetCustomRole() is CustomRoles.NiceMini or CustomRoles.EvilMini && Mini.Age < 18) return false;
+
+        //loyal can't be recruited
+        if (target.Is(CustomRoles.Loyal)) return false;
+
+        //target already has this addon
+        else if (target.Is(addon)) return false;
+
+        //settings disabled,hurried cant be recruited
+        else if (target.Is(CustomRoles.Hurried) && !Hurried.CanBeConverted.GetBool()) return false;
+
+        //Coven Leader cant be recruited when they have the necronomicon
+        else if (CovenManager.HasNecronomicon(target.PlayerId) && target.Is(CustomRoles.CovenLeader)) return false;
+
+        if ((recruiter.Is(CustomRoles.Ritualist) || addon == CustomRoles.Enchanted) && !Ritualist.CanBeConverted(target, addon)) return false;
+
+        return addon switch
+        {
+            CustomRoles.Charmed => Cultist.CanBeCharmed(target),
+            CustomRoles.Madmate => recruiter.Is(CustomRoles.Gangster) ? target.CanBeMadmate(forGangster: true) : target.CanBeMadmate(forAdmirer: true),
+            CustomRoles.Admired => Admirer.CanBeAdmired(target, recruiter),
+            CustomRoles.Enchanted => true,
+            CustomRoles.Recruit => Jackal.CanBeSidekick(target),
+            CustomRoles.Infected => Infectious.CanBeBitten(target),
+            CustomRoles.Contagious => target.CanBeInfected(),
+            CustomRoles.Soulless => CursedSoul.CanBeSoulless(target),//Cursed Soul recruits players to Soulless by default
+            _ => false
+        };
+    }
+
+    public static bool IsPlayerImpostorTeam(this PlayerControl player, bool onlyMainRole = false) => Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsPlayerImpostorTeam(onlyMainRole);
+    public static bool IsPlayerImpostorTeam(this PlayerState player, bool onlyMainRole = false)
+    {
+        if (!onlyMainRole)
+        {
+            if (player.SubRoles.Contains(CustomRoles.Madmate)) return true;
+            if (player.SubRoles.Any(x => (x.IsConverted() || x is CustomRoles.Admired /*or CustomRoles.Narc*/) && x is not CustomRoles.Madmate)) return false;
+        }
+
+        return (player.MainRole.IsImpostor() || player.MainRole.GetCustomRoleType() is Custom_RoleType.Madmate) && !player.IsNecromancer;
+    }
+
+    public static bool IsPlayerCrewmateTeam(this PlayerControl player, bool onlyMainRole = false) => Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsPlayerCrewmateTeam(onlyMainRole);
+    public static bool IsPlayerCrewmateTeam(this PlayerState player, bool onlyMainRole = false)
+    {
+        if (!onlyMainRole)
+        {
+            if (player.SubRoles.Contains(CustomRoles.Admired) /*|| player.SubRoles.Contains(CustomRoles.Narc)*/)
+                return true;
+            if (player.SubRoles.Any(x => (x.IsConverted()))) return false;
+        }
+
+        return player.MainRole.IsCrewmate() && !player.IsNecromancer;
+    }
+
+    public static bool IsPlayerNeutralTeam(this PlayerControl player, bool onlyMainRole = false) => Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsPlayerNeutralTeam(onlyMainRole);
+    public static bool IsPlayerNeutralTeam(this PlayerState player, bool onlyMainRole = false)
+    {
+        if (!onlyMainRole)
+        {
+            if (player.SubRoles.Any(x => x is CustomRoles.Admired or CustomRoles.Madmate or CustomRoles.Enchanted /*or CustomRoles.Narc*/)) return false;
+            if (player.SubRoles.Any(x => (x.IsConverted() && x is not CustomRoles.Madmate or CustomRoles.Enchanted))) return true;
+        }
+
+        // Imp roles like crewposter and parasite is counted as netural, but should be treated as impostor team in general
+        return player.MainRole.IsNeutral() && player.MainRole.GetCustomRoleType() is not Custom_RoleType.Madmate && !player.IsNecromancer;
+    }
+
+    public static bool IsPlayerCovenTeam(this PlayerControl player, bool onlyMainRole = false) => Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsPlayerCovenTeam(onlyMainRole);
+    public static bool IsPlayerCovenTeam(this PlayerState player, bool onlyMainRole = false)
+    {
+        if (!onlyMainRole)
+        {
+            if (player.SubRoles.Contains(CustomRoles.Enchanted)) return true;
+            if (player.SubRoles.Contains(CustomRoles.Admired) /*|| player.SubRoles.Contains(CustomRoles.Narc)*/) return false;
+            if (player.SubRoles.Any(x => x.IsConverted() && x is not (CustomRoles.Enchanted or CustomRoles.Soulless))) return false;
+        }
+
+        return player.MainRole.IsCoven() || player.IsNecromancer;
+    }
+
     // Retain the existing runtime API for Merchant and other gameplay grants.
     public static bool CheckAddonConfilct(CustomRoles role, PlayerControl pc, bool checkLimitAddons = true)
         => TOHE.Roles.Core.AssignManager.AddonEligibility.CanAssign(role, pc, checkLimitAddons);
@@ -408,7 +545,7 @@ public static class CustomRolesHelper
     /// <summary>
     /// Role Is Not Impostor nor Madmate Nor Neutral.
     /// </summary>
-    public static bool IsCrewmate(this CustomRoles role) => !role.IsImpostor() && !role.IsNeutral() && !role.IsMadmate();
+    public static bool IsCrewmate(this CustomRoles role) => !role.IsImpostor() && !role.IsNeutral() && !role.IsMadmate() && !role.IsCoven();
     /// <summary>
     /// Role is Rascal or Madmate and not trickster.
     /// </summary>
@@ -420,7 +557,11 @@ public static class CustomRolesHelper
     /// <summary>
     /// Role is not impostor nor rascal nor madmate nor converting nor neutral or role is trickster.
     /// </summary>
-    public static bool IsCrewmateTeamV2(this CustomRoles role) => !(role.IsImpostorTeamV2() || role.IsNeutralTeamV2()) || role == CustomRoles.Trickster;
+    public static bool IsCrewmateTeamV2(this CustomRoles role) => !(role.IsImpostorTeamV2() || role.IsNeutralTeamV2() || role.IsCovenTeam()) || role == CustomRoles.Trickster;
+    /// <summary>
+    /// Role is Enchanted Or Coven
+    /// </summary>
+    public static bool IsCovenTeam(this CustomRoles role) => role.IsCoven() || role == CustomRoles.Enchanted;
     public static bool IsImpostorTeamV3(this CustomRoles role) => role.IsImpostor() || role.IsMadmate();
     public static bool IsNeutralKillerTeam(this CustomRoles role) => role.IsNK() && !role.IsMadmate();
     public static bool IsPassiveNeutralTeam(this CustomRoles role) => role.IsNonNK() && !role.IsMadmate();
@@ -444,6 +585,7 @@ public static class CustomRolesHelper
         Custom_Team team = Custom_Team.Crewmate;
         if (role.IsImpostor()) team = Custom_Team.Impostor;
         if (role.IsNeutral()) team = Custom_Team.Neutral;
+        if (role.IsCoven()) team = Custom_Team.Coven;
         if (role.IsAdditionRole()) team = Custom_Team.Addon;
         return team;
     }
@@ -517,7 +659,6 @@ public static class CustomRolesHelper
            CustomRoles.Sidekick => CountTypes.Jackal,
            CustomRoles.Doppelganger => CountTypes.Doppelganger,
            CustomRoles.Bandit => CountTypes.Bandit,
-           CustomRoles.Poisoner => CountTypes.Poisoner,
            CustomRoles.Pelican => CountTypes.Pelican,
            CustomRoles.Minion => CountTypes.Impostor,
            CustomRoles.Bloodmoon => CountTypes.Impostor,
@@ -525,29 +666,25 @@ public static class CustomRolesHelper
            CustomRoles.Demon => CountTypes.Demon,
            CustomRoles.BloodKnight => CountTypes.BloodKnight,
            CustomRoles.Cultist => CountTypes.Cultist,
-           CustomRoles.HexMaster => CountTypes.HexMaster,
-           CustomRoles.Necromancer => CountTypes.Necromancer,
            CustomRoles.Stalker => Stalker.SnatchesWins ? CountTypes.Crew : CountTypes.Stalker,
            CustomRoles.Arsonist => Arsonist.CanIgniteAnytime() ? CountTypes.Arsonist : CountTypes.Crew,
            CustomRoles.Shroud => CountTypes.Shroud,
            CustomRoles.Werewolf => CountTypes.Werewolf,
            CustomRoles.Wraith => CountTypes.Wraith,
            var r when r.IsNA() => CountTypes.Apocalypse,
+           var r when r.IsCoven() => CountTypes.Coven,
            CustomRoles.Agitater => CountTypes.Agitater,
            CustomRoles.Parasite => CountTypes.Impostor,
            CustomRoles.SerialKiller => CountTypes.SerialKiller,
            CustomRoles.Quizmaster => CountTypes.Quizmaster,
            CustomRoles.Juggernaut => CountTypes.Juggernaut,
-           CustomRoles.Jinx => CountTypes.Jinx,
            CustomRoles.Infectious or CustomRoles.Infected => CountTypes.Infectious,
            CustomRoles.Crewpostor => CountTypes.Impostor,
            CustomRoles.Pyromaniac => CountTypes.Pyromaniac,
            CustomRoles.PlagueDoctor => CountTypes.PlagueDoctor,
            CustomRoles.Virus => CountTypes.Virus,
-           CustomRoles.PotionMaster => CountTypes.PotionMaster,
            CustomRoles.Pickpocket => CountTypes.Pickpocket,
            CustomRoles.Traitor => CountTypes.Traitor,
-           CustomRoles.Medusa => CountTypes.Medusa,
            CustomRoles.Refugee => CountTypes.Impostor,
            CustomRoles.Huntsman => CountTypes.Huntsman,
            CustomRoles.Glitch => CountTypes.Glitch,
@@ -585,8 +722,6 @@ public static class CustomRolesHelper
             CustomRoles.Solsticer => CustomWinner.Solsticer,
             CustomRoles.Collector => CustomWinner.Collector,
             CustomRoles.BloodKnight => CustomWinner.BloodKnight,
-            CustomRoles.Poisoner => CustomWinner.Poisoner,
-            CustomRoles.HexMaster => CustomWinner.HexMaster,
             CustomRoles.Cultist => CustomWinner.Cultist,
             CustomRoles.Wraith => CustomWinner.Wraith,
             CustomRoles.Bandit => CustomWinner.Bandit,
@@ -594,27 +729,22 @@ public static class CustomRolesHelper
             CustomRoles.SerialKiller => CustomWinner.SerialKiller,
             CustomRoles.Quizmaster => CustomWinner.Quizmaster,
             CustomRoles.Werewolf => CustomWinner.Werewolf,
-            CustomRoles.Necromancer => CustomWinner.Necromancer,
             CustomRoles.Huntsman => CustomWinner.Huntsman,
             CustomRoles.Juggernaut => CustomWinner.Juggernaut,
             CustomRoles.Infectious => CustomWinner.Infectious,
             CustomRoles.Virus => CustomWinner.Virus,
             CustomRoles.Specter => CustomWinner.Specter,
-            CustomRoles.Jinx => CustomWinner.Jinx,
             CustomRoles.CursedSoul => CustomWinner.CursedSoul,
-            CustomRoles.PotionMaster => CustomWinner.PotionMaster,
             CustomRoles.Pickpocket => CustomWinner.Pickpocket,
             CustomRoles.Traitor => CustomWinner.Traitor,
             CustomRoles.Vulture => CustomWinner.Vulture,
             CustomRoles.Apocalypse => CustomWinner.Apocalypse,
-            CustomRoles.Medusa => CustomWinner.Medusa,
             CustomRoles.Spiritcaller => CustomWinner.Spiritcaller,
             CustomRoles.Glitch => CustomWinner.Glitch,
             CustomRoles.PunchingBag => CustomWinner.PunchingBag,
             CustomRoles.Doomsayer => CustomWinner.Doomsayer,
             CustomRoles.Shroud => CustomWinner.Shroud,
             CustomRoles.Seeker => CustomWinner.Seeker,
-            CustomRoles.SoulCollector => CustomWinner.SoulCollector,
             CustomRoles.RuthlessRomantic => CustomWinner.RuthlessRomantic,
             CustomRoles.Mini => CustomWinner.NiceMini,
             CustomRoles.Doppelganger => CustomWinner.Doppelganger,
@@ -631,13 +761,10 @@ public static class CustomRolesHelper
             CountTypes.Jackal => CustomRoles.Jackal,
             CountTypes.Doppelganger => CustomRoles.Doppelganger,
             CountTypes.Bandit => CustomRoles.Bandit,
-            CountTypes.Poisoner => CustomRoles.Poisoner,
             CountTypes.Pelican => CustomRoles.Pelican,
             CountTypes.Demon => CustomRoles.Demon,
             CountTypes.BloodKnight => CustomRoles.BloodKnight,
             CountTypes.Cultist => CustomRoles.Cultist,
-            CountTypes.HexMaster => CustomRoles.HexMaster,
-            CountTypes.Necromancer => CustomRoles.Necromancer,
             CountTypes.Shroud => CustomRoles.Shroud,
             CountTypes.Werewolf => CustomRoles.Werewolf,
             CountTypes.Wraith => CustomRoles.Wraith,
@@ -646,14 +773,11 @@ public static class CustomRolesHelper
             CountTypes.SerialKiller => CustomRoles.SerialKiller,
             CountTypes.Quizmaster => CustomRoles.Quizmaster,
             CountTypes.Juggernaut => CustomRoles.Juggernaut,
-            CountTypes.Jinx => CustomRoles.Jinx,
             CountTypes.Infectious => CustomRoles.Infectious,
             CountTypes.Pyromaniac => CustomRoles.Pyromaniac,
             CountTypes.Virus => CustomRoles.Virus,
-            CountTypes.PotionMaster => CustomRoles.PotionMaster,
             CountTypes.Pickpocket => CustomRoles.Pickpocket,
             CountTypes.Traitor => CustomRoles.Traitor,
-            CountTypes.Medusa => CustomRoles.Medusa,
             CountTypes.Huntsman => CustomRoles.Huntsman,
             CountTypes.Glitch => CustomRoles.Glitch,
             CountTypes.Stalker => CustomRoles.Stalker,
@@ -669,6 +793,7 @@ public enum Custom_Team
     Crewmate,
     Impostor,
     Neutral,
+    Coven,
     Addon,
 }
 public enum Custom_RoleType
@@ -699,6 +824,12 @@ public enum Custom_RoleType
     NeutralKilling,
     NeutralApocalypse,
 
+    // Coven
+    CovenPower,
+    CovenKilling,
+    CovenTrickery,
+    CovenUtility,
+
     None
 }
 public enum CountTypes
@@ -714,21 +845,16 @@ public enum CountTypes
     PlagueDoctor,
     Demon,
     BloodKnight,
-    Poisoner,
     Charmed,
     Cultist,
-    HexMaster,
     Wraith,
     SerialKiller,
     Juggernaut,
     Infectious,
     Virus,
     Stalker,
-    Jinx,
-    PotionMaster,
     Pickpocket,
     Traitor,
-    Medusa,
     Spiritcaller,
     Quizmaster,
     Apocalypse,
@@ -740,5 +866,5 @@ public enum CountTypes
     Werewolf,
     Agitater,
     RuthlessRomantic,
-    Necromancer
+    Coven
 }

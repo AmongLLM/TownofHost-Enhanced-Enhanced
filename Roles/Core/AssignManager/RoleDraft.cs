@@ -6,7 +6,7 @@ namespace TOHE.Roles.Core.AssignManager;
 internal static class RoleDraft
 {
     private sealed record Session(RoleAssignmentRequest Input, int? NextSeed, Dictionary<byte, uint> PlayerNetIds,
-        Dictionary<byte, CustomRoles[]> Hands)
+        Dictionary<byte, CustomRoles[]> Hands, Dictionary<AssignmentTeam, int> FactionSlots)
     {
         internal Dictionary<byte, CustomRoles> Picks { get; } = [];
 
@@ -81,6 +81,8 @@ internal static class RoleDraft
         int configuredImpostors = input.Quotas[AssignmentTeam.Impostor];
         var preview = RoleAssign.AssignWithImpostorFallback(input, useVariableImpostors);
         input.Quotas[AssignmentTeam.Impostor] = configuredImpostors;
+        var factionCounts = preview.Values.ToLookup(RoleAssignmentCatalog.TeamOf);
+        var factionSlots = input.Quotas.Keys.ToDictionary(team => team, team => factionCounts[team].Count());
         var random = new AssignmentRandom(input.Seed, AssignmentStreams.DraftPools);
         var reserved = input.Players.Where(player => player.Preset.HasValue)
             .Select(player => player.Preset.Value).ToHashSet();
@@ -107,7 +109,8 @@ internal static class RoleDraft
             }
         }
 
-        session = new(input, RoundAssignment.NextSeed, players.ToDictionary(pc => pc.PlayerId, pc => pc.NetId), hands);
+        session = new(input, RoundAssignment.NextSeed, players.ToDictionary(pc => pc.PlayerId, pc => pc.NetId),
+            hands, factionSlots);
         foreach (var player in players)
         {
             if (hands.TryGetValue(player.PlayerId, out var hand)) SendHand(player, hand);
@@ -164,7 +167,7 @@ internal static class RoleDraft
     {
         var draft = session;
         Reset();
-        if (draft == null || draft.Picks.Count == 0 || !enabled.GetBool()) return null;
+        if (draft == null || !enabled.GetBool()) return null;
 
         var originalIds = players.Where(draft.Contains).Select(pc => pc.PlayerId).ToHashSet();
         if (invalidateOnJoin.GetBool() && originalIds.Count != players.Length)
@@ -187,15 +190,30 @@ internal static class RoleDraft
             return null;
         }
 
-        // Use the same priority and accounting as presets without touching the lobby's preset list.
+        // Leave room for the reserved factions even if every remaining player already picked.
+        var roster = current.Players.Select(player => originalIds.Contains(player.PlayerId)
+            && draft.Picks.TryGetValue(player.PlayerId, out var role)
+            ? new RoleAssignmentPlayer(player.PlayerId, role, RoleAssignmentCatalog.TeamOf(role)) : player).ToArray();
+        int availableFactionSeats = roster.Count(player => !player.Preset.HasValue || draft.FactionSlots.ContainsKey(player.Team));
+        int crewPicksToRelease = draft.FactionSlots.Values.Sum() - availableFactionSeats;
+        if (crewPicksToRelease > 0)
+        {
+            var crewPicks = Enumerable.Range(0, roster.Length)
+                .Where(i => roster[i].Team == AssignmentTeam.Crewmate && !current.Players[i].Preset.HasValue).ToList();
+            new AssignmentRandom(current.Seed, AssignmentStreams.Players).Shuffle(crewPicks);
+            foreach (int i in crewPicks.Take(crewPicksToRelease))
+            {
+                roster[i] = current.Players[i];
+                Reply(players[i], GetString("RoleDraftPickReleased"));
+            }
+        }
+
         return new()
         {
             Seed = current.Seed,
-            Players = current.Players.Select(player => originalIds.Contains(player.PlayerId)
-                && draft.Picks.TryGetValue(player.PlayerId, out var role)
-                ? new RoleAssignmentPlayer(player.PlayerId, role, RoleAssignmentCatalog.TeamOf(role)) : player).ToArray(),
+            Players = roster,
             Candidates = current.Candidates,
-            Quotas = new(current.Quotas),
+            Quotas = draft.FactionSlots,
             Replacements = current.Replacements
         };
     }

@@ -7,6 +7,7 @@ using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.AddOns.Crewmate;
 using TOHE.Roles.AddOns.Impostor;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
 using TOHE.Roles.Impostor;
 using TOHE.Roles.Neutral;
@@ -394,7 +395,7 @@ class CheckForEndVotingPatch
                 ConfirmEjections(exiledPlayer, AntiBlackout.BlackOutIsActive);
             }
 
-            CheckForDeathOnExile(PlayerState.DeathReason.Vote, exileId);
+            CheckForDeathOnExile(PlayerState.DeathReason.Vote, exiledPlayer?.PlayerId ?? byte.MaxValue);
 
             return false;
         }
@@ -436,6 +437,7 @@ class CheckForEndVotingPatch
         int impnum = 0;
         int neutralnum = 0;
         int apocnum = 0;
+        int covennum = 0;
 
         if (CustomRoles.Bard.RoleExist())
         {
@@ -459,6 +461,8 @@ class CheckForEndVotingPatch
                 neutralnum++;
             else if (pc_role.IsNA() && pc != exiledPlayer.Object)
                 apocnum++;
+            else if (pc_role.IsCoven() && pc != exiledPlayer.Object)
+                covennum++;
         }
         switch (Options.CEMode.GetInt())
         {
@@ -475,6 +479,9 @@ class CheckForEndVotingPatch
                 else if (player.GetCustomRole().IsNeutral() && !player.Is(CustomRoles.Parasite) && !player.Is(CustomRoles.Refugee) && !player.Is(CustomRoles.Crewpostor))
                     name = string.Format(GetString("BelongTo"), realName, ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral")));
 
+                else if (player.GetCustomRole().IsCoven())
+                    name = string.Format(GetString("BelongTo"), realName, ColorString(GetRoleColor(CustomRoles.Coven), GetString("TeamCoven")));
+
                 break;
             case 2:
                 name = string.Format(GetString("PlayerIsRole"), realName, coloredRole);
@@ -487,6 +494,8 @@ class CheckForEndVotingPatch
                         name += ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral"));
                     else if (player.GetCustomRole().IsCrewmate())
                         name += ColorString(new Color32(140, 255, 255, byte.MaxValue), GetString("TeamCrewmate"));
+                    else if (player.GetCustomRole().IsCoven() || player.Is(CustomRoles.Enchanted))
+                        name += ColorString(new Color32(172, 66, 242, byte.MaxValue), GetString("TeamCoven"));
                     name += ")";
                 }
                 break;
@@ -514,6 +523,8 @@ class CheckForEndVotingPatch
                     name += string.Format(GetString("NeutralRemain"), neutralnum) + comma;
             if (Options.ShowNARemainOnEject.GetBool() && apocnum > 0)
                 name += string.Format(GetString("ApocRemain"), apocnum) + comma;
+            if (Options.ShowCovenRemainOnEject.GetBool() && covennum > 0)
+                name += string.Format(GetString("CovenRemain"), covennum) + comma;
         }
 
     EndOfSession:
@@ -651,6 +662,40 @@ class CastVotePatch
             }
         }
 
+        // Coven Leader Retraining uses a self-vote to accept and another vote to decline.
+        if (CovenLeader.HandleRetrainVote(voter, target == voter))
+        {
+            __instance.RpcClearVoteDelay(voter.GetClientId());
+            return false;
+        }
+
+        // Coven Necronomicon Voting
+        if (CovenManager.CanHoldNecronomicon(voter) && Main.AllAlivePlayerControls.Count(CovenManager.CanHoldNecronomicon) == 1)
+        {
+            Logger.Info("Solo Coven, Necronomicon Votes will not Activate", "CastVotePatch");
+        }
+        else if (suspectPlayerId == 253 && CovenManager.CanHoldNecronomicon(voter))
+        {
+            if (!voter.GetRoleClass().HasVoted)
+            {
+                voter.GetRoleClass().HasVoted = true;
+                SendMessage(GetString("VoteNotUseAbility"), voter.PlayerId);
+                __instance.RpcClearVoteDelay(voter.GetClientId());
+                return false;
+            }
+        }
+        else if (CovenManager.CanHoldNecronomicon(voter) && CovenManager.CanHoldNecronomicon(target))
+        {
+            if (!voter.GetRoleClass().HasVoted)
+            {
+                voter.GetRoleClass().HasVoted = true;
+                CovenManager.necroVotes.Add(voter.PlayerId, target.PlayerId);
+                SendMessage(string.Format(GetString("NecronomiconVote"), target.GetRealName()), voter.PlayerId);
+                __instance.RpcClearVoteDelay(voter.GetClientId());
+                return false;
+            }
+        }
+
         if (target != null && suspectPlayerId.Value < 253)
         {
             if (!target.IsAlive() || target.Data.Disconnected)
@@ -769,6 +814,7 @@ static class ExtendedMeetingHud
                 if (ps.PlayerId.Value == ps.VotedForId.Value && Madmate.MadmateSpawnMode.GetInt() == 2) VoteNum = 0;
 
                 if (CheckForEndVotingPatch.CheckRole(ps.PlayerId.Value, CustomRoles.VoidBallot)) VoteNum = 0;
+                if (Dreamweaver.IsInsomnia(ps.PlayerId.Value)) VoteNum = 0;
 
                 if (Jailer.IsTarget(ps.VotedForId.Value) || Jailer.IsTarget(ps.PlayerId.Value)) VoteNum = 0; //jailed can't vote and can't get voted
 
@@ -832,9 +878,10 @@ class MeetingHudStartPatch
         roleText.color = color;
         roleText.enabled = target.AmOwner || ExtendedPlayerControl.KnowRoleTarget(seer, target);
 
-        if (!seer.Data.IsDead && Overseer.IsRevealedPlayer(seer, target) && target.Is(CustomRoles.Trickster))
+        if (!seer.Data.IsDead && Overseer.IsRevealedPlayer(seer, target) && (target.Is(CustomRoles.Trickster) || Illusionist.IsCovIllusioned(target.PlayerId)))
             roleText.text = Overseer.GetRandomRole(seer.PlayerId) + TaskState.GetTaskState();
-
+        if (!seer.Data.IsDead && Overseer.IsRevealedPlayer(seer, target) && Illusionist.IsNonCovIllusioned(target.PlayerId))
+            roleText.text = GetIllusionistCovenRoleText();
         var suffix = seer.GetRoleClass()?.GetSuffix(seer, target, isForMeeting: true)
             + CustomRoleManager.GetSuffixOthers(seer, target, isForMeeting: true);
         if (suffix.Length == 0) return;
@@ -939,6 +986,7 @@ class MeetingHudStartPatch
                 if (!Cyber.ImpKnowCyberDead.GetBool() && pc.GetCustomRole().IsImpostor()) continue;
                 if (!Cyber.NeutralKnowCyberDead.GetBool() && pc.GetCustomRole().IsNeutral()) continue;
                 if (!Cyber.CrewKnowCyberDead.GetBool() && pc.GetCustomRole().IsCrewmate()) continue;
+                if (!Cyber.CovenKnowCyberDead.GetBool() && pc.GetCustomRole().IsCoven()) continue;
 
                 AddMsg(string.Format(GetString("CyberDead"), Main.AllPlayerNames[csId]), pc.PlayerId, ColorString(GetRoleColor(CustomRoles.Cyber), GetString("CyberNewsTitle")));
             }
@@ -1126,6 +1174,13 @@ class MeetingHudStartPatch
 
             // if based role is Shapeshifter and is Desync Shapeshifter
             if (seerRoleClass?.ThisRoleBase.GetRoleTypes() == RoleTypes.Shapeshifter && seer.HasDesyncRole())
+            {
+                // When target is impostor, set name color as white
+                target.cosmetics.SetNameColor(Color.white);
+                pva.NameText.color = Color.white;
+            }
+
+            if (Main.PlayerStates[seer.PlayerId].IsNecromancer || Main.PlayerStates[target.PlayerId].IsNecromancer)
             {
                 // When target is impostor, set name color as white
                 target.cosmetics.SetNameColor(Color.white);

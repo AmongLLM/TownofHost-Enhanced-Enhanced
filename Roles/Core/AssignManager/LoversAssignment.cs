@@ -18,6 +18,7 @@ internal static class LoversAssignment
             && player.GetCustomSubRoles().Count < Options.NoLimitAddonsNumMax.GetInt()
             && (!role.IsCrewmate() || Options.CrewCanBeInLove.GetBool())
             && (!role.IsNeutral() || Options.NeutralCanBeInLove.GetBool())
-            && (!role.IsImpostor() || Options.ImpCanBeInLove.GetBool());
+            && (!role.IsImpostor() || Options.ImpCanBeInLove.GetBool())
+            && (!role.IsCoven() || Options.CovenCanBeInLove.GetBool());
     }
 }

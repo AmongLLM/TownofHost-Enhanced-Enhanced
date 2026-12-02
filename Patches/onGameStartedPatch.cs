@@ -43,6 +43,8 @@ internal class ChangeRoleSettings
             }
 
             Main.PlayerStates = [];
+            CovenManager.necroHolder = byte.MaxValue;
+            CovenManager.necroVotes.Clear();
             RoleAssign.RoleResult = [];
             Main.LoversPlayers.Clear();
             Main.isLoversDead = false;

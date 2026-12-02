@@ -2,6 +2,7 @@
 using InnerNet;
 using TOHE.Modules;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
 using TOHE.Roles.Neutral;
 using UnityEngine;
@@ -131,6 +132,8 @@ internal class DoubleAgent : RoleBase
         {
             if (target.Is(Custom_Team.Impostor)) return false;
             if (voter == target) return false;
+
+            target = VoodooMaster.RedirectMeetingEffect(target);
 
             CurrentBombedTime = -1;
             CurrentBombedPlayers.Add(target.PlayerId);
@@ -363,10 +366,11 @@ internal class DoubleAgent : RoleBase
         var target = GetPlayerById(targetId);
         if (target == null || !target.IsAlive() || target.Data.Disconnected || target == actor || target.Is(Custom_Team.Impostor)) return;
 
+        target = VoodooMaster.RedirectMeetingEffect(target);
         CurrentBombedTime = -1;
-        CurrentBombedPlayers.Add(targetId);
+        CurrentBombedPlayers.Add(target.PlayerId);
         BombIsActive = true;
-        ((DoubleAgent)actor.GetRoleClass()).SendRPC(true, targetId);
+        ((DoubleAgent)actor.GetRoleClass()).SendRPC(true, target.PlayerId);
     }
 
     private static void DestroyButtons(GameObject pressedButton)

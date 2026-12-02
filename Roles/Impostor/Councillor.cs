@@ -3,6 +3,7 @@ using System;
 using System.Text.RegularExpressions;
 using TOHE.Modules.ChatManager;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
 using TOHE.Roles.Double;
 using UnityEngine;
@@ -117,7 +118,6 @@ internal class Councillor : RoleBase
                     pc.ShowInfoMessage(isUI, GetString("CouncillorMurderMaxGame"));
                     return true;
                 }
-
                 if (Jailer.IsTarget(target.PlayerId))
                 {
                     pc.ShowInfoMessage(isUI, GetString("CanNotTrialJailed"), Utils.ColorString(Utils.GetRoleColor(CustomRoles.Jailer), GetString("JailerTitle")));
@@ -224,6 +224,7 @@ internal class Councillor : RoleBase
                 }
                 else if (target.GetCustomRole().IsCrewmate()) CouncillorSuicide = false;
                 else if (target.GetCustomRole().IsNeutral()) CouncillorSuicide = false;
+                else if (target.GetCustomRole().IsCoven()) CouncillorSuicide = false;
                 else
                 {
                     Logger.Warn("Impossibe to reach here!", "CouncillorTrial");
@@ -231,7 +232,9 @@ internal class Councillor : RoleBase
                 }
 
             SkipToPerform:
-                var dp = CouncillorSuicide ? pc : target;
+                if (GameStates.IsProceeding) return true;
+
+                var dp = CouncillorSuicide ? pc : VoodooMaster.RedirectMeetingEffect(target);
                 target = dp;
 
                 string Name = dp.GetRealName();
@@ -240,8 +243,7 @@ internal class Councillor : RoleBase
                 AbilityLimit--;
                 SendSkillRPC();
 
-                if (!GameStates.IsProceeding)
-                    _ = new LateTask(() =>
+                _ = new LateTask(() =>
                     {
                         dp.SetDeathReason(PlayerState.DeathReason.Trialed);
                         dp.SetRealKiller(pc);

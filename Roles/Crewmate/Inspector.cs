@@ -4,6 +4,7 @@ using System.Text;
 using TOHE.Modules.ChatManager;
 using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using UnityEngine;
 using static TOHE.Options;
 using static TOHE.Translator;
@@ -166,7 +167,34 @@ internal class Inspector : RoleBase
                 return true;
             }
             var target1 = GetPlayerById(targetId1);
+            // Voodoo Master Check 1
+            var target1Name = target1?.GetRealName() ?? string.Empty;
+            if (target1 != null && target1.Is(CustomRoles.VoodooMaster))
+            {
+                var voodooMaster = target1;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target1 = doll;
+                    Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    target1Name = voodooMaster.GetRealName();
+                }
+            }
+
             var target2 = GetPlayerById(targetId2);
+            // Voodoo Master Check 2
+            var target2Name = target2?.GetRealName() ?? string.Empty;
+            if (target2 != null && target2.Is(CustomRoles.VoodooMaster))
+            {
+                var voodooMaster = target2;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target2 = doll;
+                    Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    target2Name = voodooMaster.GetRealName();
+                }
+            }
             if (target1 != null && target2 != null)
             {
                 Logger.Info($"{pc.GetNameWithRole()} checked {target1.GetNameWithRole()} and {target2.GetNameWithRole()}", "Inspector");
@@ -211,30 +239,28 @@ internal class Inspector : RoleBase
                 }
                 else
                 {
-                    if
-                    (
-                        (
-                        (target1.GetCustomRole().IsImpostorTeamV2() || target1.IsAnySubRole(role => role.IsImpostorTeamV2())) && !target1.Is(CustomRoles.Admired)
-                        &&
-                        (target2.GetCustomRole().IsImpostorTeamV2() || target2.IsAnySubRole(role => role.IsImpostorTeamV2()) && !target2.Is(CustomRoles.Admired))
-                        )
-                        ||
-                        (
-                        (target1.GetCustomRole().IsNeutralTeamV2() || target1.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target1.Is(CustomRoles.Admired)
-                        &&
-                        (target2.GetCustomRole().IsNeutralTeamV2() || target2.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target2.Is(CustomRoles.Admired)
-                        )
-                        ||
-                        (
-                        ((target1.GetCustomRole().IsCrewmateTeamV2() && (target1.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target1.GetCustomSubRoles().Count == 0)) || target1.Is(CustomRoles.Admired))
-                        &&
-                        ((target2.GetCustomRole().IsCrewmateTeamV2() && (target2.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target2.GetCustomSubRoles().Count == 0)) || target2.Is(CustomRoles.Admired))
-                        )
+                    bool target1CovIllusion = Illusionist.IsCovIllusioned(target1.PlayerId);
+                    bool target2CovIllusion = Illusionist.IsCovIllusioned(target2.PlayerId);
+                    bool target1NonCovIllusion = Illusionist.IsNonCovIllusioned(target1.PlayerId);
+                    bool target2NonCovIllusion = Illusionist.IsNonCovIllusioned(target2.PlayerId);
+                    bool noIllusions = !target1CovIllusion && !target2CovIllusion && !target1NonCovIllusion && !target2NonCovIllusion;
+
+                    if (
+                        ((target1NonCovIllusion || (!target1CovIllusion && target1.IsPlayerCovenTeam())) &&
+                         (target2NonCovIllusion || (!target2CovIllusion && target2.IsPlayerCovenTeam()))) ||
+                        ((target1CovIllusion || (!target1NonCovIllusion && ((target1.GetCustomRole().IsCrewmateTeamV2() && (target1.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target1.GetCustomSubRoles().Count == 0)) || target1.Is(CustomRoles.Admired)))) &&
+                         (target2CovIllusion || (!target2NonCovIllusion && ((target2.GetCustomRole().IsCrewmateTeamV2() && (target2.GetCustomSubRoles().All(role => role.IsCrewmateTeamV2()) || target2.GetCustomSubRoles().Count == 0)) || target2.Is(CustomRoles.Admired))))) ||
+                        (noIllusions && !target1.IsPlayerCovenTeam() && !target2.IsPlayerCovenTeam() &&
+                         (target1.GetCustomRole().IsImpostorTeamV2() || target1.IsAnySubRole(role => role.IsImpostorTeamV2())) && !target1.Is(CustomRoles.Admired) &&
+                         (target2.GetCustomRole().IsImpostorTeamV2() || target2.IsAnySubRole(role => role.IsImpostorTeamV2()) && !target2.Is(CustomRoles.Admired))) ||
+                        (noIllusions && !target1.IsPlayerCovenTeam() && !target2.IsPlayerCovenTeam() &&
+                         (target1.GetCustomRole().IsNeutralTeamV2() || target1.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target1.Is(CustomRoles.Admired) &&
+                         (target2.GetCustomRole().IsNeutralTeamV2() || target2.IsAnySubRole(role => role.IsNeutralTeamV2())) && !target2.Is(CustomRoles.Admired))
                     )
                     {
                         _ = new LateTask(() =>
                         {
-                            pc.ShowInfoMessage(isUI, string.Format(GetString("InspectCheckTrue"), target1.GetRealName(), target2.GetRealName()), ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
+                            pc.ShowInfoMessage(isUI, string.Format(GetString("InspectCheckTrue"), target1Name, target2Name), ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
                             Logger.Msg("Check attempt, result TRUE", "Inspector");
                         }, 0.2f, "Inspector Msg 5");
                     }
@@ -242,21 +268,21 @@ internal class Inspector : RoleBase
                     {
                         _ = new LateTask(() =>
                         {
-                            pc.ShowInfoMessage(isUI, string.Format(GetString("InspectCheckFalse"), target1.GetRealName(), target2.GetRealName()), ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
+                            pc.ShowInfoMessage(isUI, string.Format(GetString("InspectCheckFalse"), target1Name, target2Name), ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
                             Logger.Msg("Check attempt, result FALSE", "Inspector");
                         }, 0.2f, "Inspector Msg 6");
                     }
 
                     if (InspectCheckTargetKnow.GetBool())
                     {
-                        string textToSend = $"{target1.GetRealName()}";
+                        string textToSend = $"{target1Name}";
                         if (InspectCheckOtherTargetKnow.GetBool())
-                            textToSend += $" and {target2.GetRealName()}";
+                            textToSend += $" and {target2Name}";
                         textToSend += GetString("InspectCheckTargetMsg");
 
-                        string textToSend1 = $"{target2.GetRealName()}";
+                        string textToSend1 = $"{target2Name}";
                         if (InspectCheckOtherTargetKnow.GetBool())
-                            textToSend1 += $" and {target1.GetRealName()}";
+                            textToSend1 += $" and {target1Name}";
                         textToSend1 += GetString("InspectCheckTargetMsg");
                         _ = new LateTask(() =>
                         {
@@ -269,20 +295,24 @@ internal class Inspector : RoleBase
                         if (InspectCheckRevealTargetTeam.GetBool() && pc.AllTasksCompleted())
                         {
                             string roleT1 = "", roleT2 = "";
-                            if (target1.Is(CustomRoles.Admired)) roleT1 = "Crewmate";
+                            if (target1CovIllusion) roleT1 = "Crewmate";
+                            else if (target1NonCovIllusion || target1.IsPlayerCovenTeam()) roleT1 = "Coven";
+                            else if (target1.Is(CustomRoles.Admired)) roleT1 = "Crewmate";
                             else if (target1.GetCustomRole().IsImpostorTeamV2() || target1.IsAnySubRole(role => role.IsImpostorTeamV2())) roleT1 = "Impostor";
                             else if (target1.GetCustomRole().IsNeutralTeamV2() || target1.IsAnySubRole(role => role.IsNeutralTeamV2())) roleT1 = "Neutral";
                             else if (target1.GetCustomRole().IsCrewmateTeamV2() && (target1.GetCustomSubRoles().Any(role => role.IsCrewmateTeamV2()) || (target1.GetCustomSubRoles().Count == 0))) roleT1 = "Crewmate";
 
-                            if (target2.Is(CustomRoles.Admired)) roleT2 = "Crewmate";
+                            if (target2CovIllusion) roleT2 = "Crewmate";
+                            else if (target2NonCovIllusion || target2.IsPlayerCovenTeam()) roleT2 = "Coven";
+                            else if (target2.Is(CustomRoles.Admired)) roleT2 = "Crewmate";
                             else if (target2.GetCustomRole().IsImpostorTeamV2() || target2.IsAnySubRole(role => role.IsImpostorTeamV2())) roleT2 = "Impostor";
                             else if (target2.GetCustomRole().IsNeutralTeamV2() || target2.IsAnySubRole(role => role.IsNeutralTeamV2())) roleT2 = "Neutral";
                             else if ((target2.GetCustomRole().IsCrewmateTeamV2() && (target2.GetCustomSubRoles().Any(role => role.IsCrewmateTeamV2()) || target2.GetCustomSubRoles().Count == 0))) roleT2 = "Crewmate";
 
                             _ = new LateTask(() =>
                             {
-                                SendMessage(string.Format(GetString("InspectorTargetReveal"), target2.GetRealName(), roleT2), target1.PlayerId, ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
-                                SendMessage(string.Format(GetString("InspectorTargetReveal"), target1.GetRealName(), roleT1), target2.PlayerId, ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
+                                SendMessage(string.Format(GetString("InspectorTargetReveal"), target2Name, roleT2), target1.PlayerId, ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
+                                SendMessage(string.Format(GetString("InspectorTargetReveal"), target1Name, roleT1), target2.PlayerId, ColorString(GetRoleColor(CustomRoles.Inspector), GetString("InspectCheckTitle")));
                                 Logger.Msg($"check attempt, target1 notified target2 as {roleT2} and target2 notified target1 as {roleT1}", "Inspector");
                             }, 0.3f, "Inspector Msg 8");
                         }

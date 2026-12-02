@@ -38,9 +38,16 @@ internal class Visionary : RoleBase
                 or CustomRoles.Egoist
                 or CustomRoles.Recruit
                 or CustomRoles.Soulless
-                or CustomRoles.Refugee
-                or CustomRoles.Admired)
-                return Main.roleColors[CustomRoles.Knight];
+                or CustomRoles.Refugee)
+                return "7f8c8d";
+            if (SubRole is CustomRoles.Admired)
+            {
+                return Main.roleColors[CustomRoles.Bait];
+            }
+        }
+        if (Main.PlayerStates[target.PlayerId].IsNecromancer)
+        {
+            return Main.roleColors[CustomRoles.Coven];
         }
 
         if (customRole.IsImpostorTeamV2() || customRole.IsMadmate())
@@ -52,7 +59,10 @@ internal class Visionary : RoleBase
         {
             return Main.roleColors[CustomRoles.Bait];
         }
-
-        return Main.roleColors[CustomRoles.Knight];
+        if (customRole.IsCoven() || customRole.Equals(CustomRoles.Enchanted))
+        {
+            return Main.roleColors[CustomRoles.Coven];
+        }
+        return "7f8c8d";
     }
 }

@@ -88,11 +88,16 @@ class GameEndCheckerForNormal
         });
     }
 
-    private static bool IsTeamWinner(PlayerControl pc, CountTypes countType, CustomWinner team) => team == CustomWinner.Crewmate
-        ? (pc.Is(Custom_Team.Crewmate) && (countType == CountTypes.Crew || pc.Is(CustomRoles.Soulless))) ||
-          (pc.Is(CustomRoles.Admired) && !WinnerIds.Contains(pc.PlayerId))
-        : ((pc.Is(Custom_Team.Impostor) || pc.GetCustomRole().IsMadmate()) && (countType == CountTypes.Impostor || pc.Is(CustomRoles.Soulless))) ||
-          (pc.Is(CustomRoles.Madmate) && !WinnerIds.Contains(pc.PlayerId));
+    private static bool IsTeamWinner(PlayerControl pc, CountTypes countType, CustomWinner team)
+    {
+        if (pc.IsNecromancerState() || pc.Is(CustomRoles.Enchanted)) return false;
+
+        return team == CustomWinner.Crewmate
+            ? (pc.Is(Custom_Team.Crewmate) && (countType == CountTypes.Crew || pc.Is(CustomRoles.Soulless))) ||
+              (pc.Is(CustomRoles.Admired) && !WinnerIds.Contains(pc.PlayerId))
+            : ((pc.Is(Custom_Team.Impostor) || pc.GetCustomRole().IsMadmate()) && (countType == CountTypes.Impostor || pc.Is(CustomRoles.Soulless))) ||
+              (pc.Is(CustomRoles.Madmate) && !WinnerIds.Contains(pc.PlayerId));
+    }
 
     [HarmonyPriority(Priority.First)]
     public static bool Prefix()
@@ -165,8 +170,11 @@ class GameEndCheckerForNormal
                             WinnerIds.Add(pc.PlayerId);
                         }
                         break;
+                    case CustomWinner.Coven:
+                        if (IsCovenWinner(pc)) WinnerIds.Add(pc.PlayerId);
+                        break;
                     case CustomWinner.Apocalypse:
-                        if ((pc.IsNeutralApocalypse()) && (countType == CountTypes.Apocalypse || pc.Is(CustomRoles.Soulless))
+                        if (pc.IsNeutralApocalypse() && !pc.IsNecromancerState() && (countType == CountTypes.Apocalypse || pc.Is(CustomRoles.Soulless))
                             && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
@@ -339,7 +347,7 @@ class GameEndCheckerForNormal
                             WinnerIds.Add(pc.PlayerId);
                             AdditionalWinnerTeams.Add(AdditionalWinners.Opportunist);
                             break;
-                        case CustomRoles.Pixie when !CheckForConvertedWinner(pc.PlayerId):
+                        case CustomRoles.Pixie when !pc.Is(CustomRoles.Enchanted) && !pc.IsNecromancerState() && !CheckForConvertedWinner(pc.PlayerId):
                             Pixie.PixieWinCondition(pc);
                             break;
                         case CustomRoles.Shaman when pc.IsAlive():
@@ -420,9 +428,9 @@ class GameEndCheckerForNormal
                             break;
                     }
                 }
-                if (Main.AllAlivePlayerControls.All(p => p.IsNeutralApocalypse()))
+                if (Main.AllAlivePlayerControls.All(p => p.IsNeutralApocalypse() && !p.IsNecromancerState() && !p.Is(CustomRoles.Enchanted)))
                 {
-                    foreach (var pc in Main.AllPlayerControls.Where(x => x.IsNeutralApocalypse()))
+                    foreach (var pc in Main.AllPlayerControls.Where(x => x.IsNeutralApocalypse() && !x.IsNecromancerState() && !x.Is(CustomRoles.Enchanted)))
                     {
                         if (!WinnerIds.Contains(pc.PlayerId))
                             WinnerIds.Add(pc.PlayerId);
@@ -464,10 +472,11 @@ class GameEndCheckerForNormal
                 }
 
                 //Neutral Win Together
-                if (Options.NeutralWinTogether.GetBool() && !WinnerIds.Any(x => Utils.GetPlayerById(x) != null && (Utils.GetPlayerById(x).GetCustomRole().IsCrewmate() || Utils.GetPlayerById(x).GetCustomRole().IsImpostor())))
+                if (Options.NeutralWinTogether.GetBool() && WinnerTeam != CustomWinner.Coven && !WinnerIds.Any(x => Utils.GetPlayerById(x) != null && (Utils.GetPlayerById(x).GetCustomRole().IsCrewmate() || Utils.GetPlayerById(x).GetCustomRole().IsImpostor() || Utils.GetPlayerById(x).GetCustomRole().IsCoven()) && !Main.PlayerStates[x].IsNecromancer))
                 {
                     foreach (var pc in Main.AllPlayerControls)
-                        if (pc.GetCustomRole().IsNeutral() && !WinnerIds.Contains(pc.PlayerId) && !WinnerRoles.Contains(pc.GetCustomRole()))
+                        if (pc.GetCustomRole().IsNeutral() && !pc.IsNecromancerState() && !pc.Is(CustomRoles.Enchanted)
+                            && !WinnerIds.Contains(pc.PlayerId) && !WinnerRoles.Contains(pc.GetCustomRole()))
                             WinnerIds.Add(pc.PlayerId);
                 }
                 else if (!Options.NeutralWinTogether.GetBool() && Options.NeutralRoleWinTogether.GetBool())
@@ -475,10 +484,11 @@ class GameEndCheckerForNormal
                     foreach (var id in WinnerIds)
                     {
                         var pc = Utils.GetPlayerById(id);
-                        if (pc == null || !pc.GetCustomRole().IsNeutral()) continue;
+                        if (pc == null || !pc.GetCustomRole().IsNeutral() || pc.IsNecromancerState() || pc.Is(CustomRoles.Enchanted)) continue;
 
                         foreach (var tar in Main.AllPlayerControls)
-                            if (!WinnerIds.Contains(tar.PlayerId) && tar.GetCustomRole() == pc.GetCustomRole())
+                            if (!WinnerIds.Contains(tar.PlayerId) && tar.GetCustomRole() == pc.GetCustomRole()
+                                && !tar.IsNecromancerState() && !tar.Is(CustomRoles.Enchanted))
                                 WinnerIds.Add(tar.PlayerId);
                     }
                 }
@@ -524,6 +534,7 @@ class GameEndCheckerForNormal
         if (compatible && (!context.IsCurrent() || !self.AmHost)) yield break;
         CustomRoleManager.AllEnabledRoles.Do(roleClass => roleClass.OnCoEndGame());
         ForEndGame = true;
+        CovenManager.necroHolder = byte.MaxValue;
         if (compatible)
         {
             // Winner metadata and role end callbacks must actually leave the native
@@ -549,7 +560,7 @@ class GameEndCheckerForNormal
                 continue;
             }
             bool canWin = WinnerIds.Contains(pc.PlayerId) ||
-                    WinnerRoles.Contains(pc.GetCustomRole());
+                    (!pc.IsNecromancerState() && !pc.Is(CustomRoles.Enchanted) && WinnerRoles.Contains(pc.GetCustomRole()));
             bool isCrewmateWin = reason.Equals(GameOverReason.CrewmatesByVote) || reason.Equals(GameOverReason.CrewmatesByTask);
             SetGhostRole(ToGhostImpostor: canWin ^ isCrewmateWin);
             continue;
@@ -654,7 +665,7 @@ class GameEndCheckerForNormal
             if (Sunnyboy.HasEnabled && Sunnyboy.CheckGameEnd()) return false;
             var neutralRoleCounts = new Dictionary<CountTypes, int>();
             var allAlivePlayerList = Main.AllAlivePlayerControls.ToArray();
-            int dual = 0, impCount = 0, crewCount = 0;
+            int dual = 0, impCount = 0, crewCount = 0, covenCount = 0;
 
             foreach (var pc in allAlivePlayerList)
             {
@@ -675,6 +686,10 @@ class GameEndCheckerForNormal
                         crewCount++;
                         crewCount += dual;
                         break;
+                    case CountTypes.Coven:
+                        covenCount++;
+                        covenCount += dual;
+                        break;
                     default:
                         if (neutralRoleCounts.ContainsKey(countType))
                             neutralRoleCounts[countType]++;
@@ -687,7 +702,7 @@ class GameEndCheckerForNormal
 
             int totalNKAlive = neutralRoleCounts.Sum(kvp => kvp.Value);
 
-            if (crewCount == 0 && impCount == 0 && totalNKAlive == 0) // Everyone is dead
+            if (crewCount == 0 && impCount == 0 && totalNKAlive == 0 && covenCount == 0) // Everyone is dead
             {
                 reason = GameOverReason.ImpostorsByKill;
                 ResetAndSetWinner(CustomWinner.None);
@@ -701,7 +716,7 @@ class GameEndCheckerForNormal
                 return true;
             }
 
-            else if (totalNKAlive == 0) // total number of nks alive 0
+            else if (totalNKAlive == 0 && covenCount == 0) // total number of nks alive 0
             {
                 if (crewCount <= impCount) // Crew less than or equal to Imps, Imp wins
                 {
@@ -720,9 +735,20 @@ class GameEndCheckerForNormal
             }
             else
             {
-                if (impCount >= 1) return false; // Both Imp and NK are alive, the game must continue
-                if (crewCount > totalNKAlive) return false; // Imps are dead, but Crew still outnumbers NK (the game must continue)
-                else // Imps dead, Crew <= NK, Checking if All nk alive are in 1 team 
+                if (impCount >= 1) return false; // Both Imp and NK or Coven are alive, the game must continue
+
+                if (totalNKAlive >= 1 && covenCount >= 1) return false; // Both Coven and NK are alive, the game must continue
+
+                // One of NK or Coven all dead here, check nk and coven count > crew
+
+                if (crewCount <= covenCount && totalNKAlive == 0) // Imps dead, NK dead, Crew <= Coven, Coven wins
+                {
+                    reason = GameOverReason.ImpostorsByKill;
+                    ResetAndSetWinner(CustomWinner.Coven);
+                    return true;
+                }
+
+                else if (crewCount <= totalNKAlive && covenCount == 0) // Imps dead, Coven dead, Crew <= NK, Check NK win
                 {
                     var winners = neutralRoleCounts.Where(kvp => kvp.Value == totalNKAlive).ToArray();
                     var winnnerLength = winners.Length;
@@ -740,13 +766,14 @@ class GameEndCheckerForNormal
                             Logger.Exception(error, "GameEndCheckerForNormal.NormalGameEndPredicate.CheckGameEndByLivingPlayers");
                             return false;
                         }
+                        return true;
                     }
-                    else if (winnnerLength == 0)
+                    else
                     {
                         return false; // Not all alive neutrals were in one team
                     }
-                    return true;
                 }
+                else return false; // Crew is more than NK or Coven, the game must continue
             }
         }
     }

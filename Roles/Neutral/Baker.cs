@@ -146,10 +146,9 @@ internal class Baker : RoleBase
         var (breaded, required) = BreadedPlayerCount(playerId);
         return ColorString(GetRoleColor(CustomRoles.Baker).ShadeColor(0.25f), $"({breaded}/{required})");
     }
-    public override bool OthersKnowTargetRoleColor(PlayerControl seer, PlayerControl target) => KnowRoleTarget(seer, target);
     public override bool KnowRoleTarget(PlayerControl seer, PlayerControl target)
     {
-        if (target.IsNeutralApocalypse() && seer.IsNeutralApocalypse()) return true;
+        // if (target.IsNeutralApocalypse() && seer.IsNeutralApocalypse()) return true;
         // i swear this isn't consigliere's code i swear
         if (seer.IsAlive() && RevealList.TryGetValue(seer.PlayerId, out var targets))
         {
@@ -177,7 +176,8 @@ internal class Baker : RoleBase
     }
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
-        if (playerIdList.Any() && HasBread(playerIdList.First(), target.PlayerId) && seer.IsNeutralApocalypse() && seer.PlayerId != playerIdList.First())
+        if (!_Player) { return string.Empty; }
+        if (HasBread(playerIdList.First(), target.PlayerId) && seer.IsNeutralApocalypse() && seer.PlayerId != _Player.PlayerId && !Main.PlayerStates[seer.PlayerId].IsNecromancer)
         {
             return ColorString(GetRoleColor(CustomRoles.Baker), "●");
         }
@@ -261,7 +261,7 @@ internal class Baker : RoleBase
         if (!CanUseAbility)
             killer.Notify(GetString("BakerBreadUsedAlready"));
 
-        else if (target.IsNeutralApocalypse())
+        else if (target.IsNeutralApocalypse() && !Main.PlayerStates[target.PlayerId].IsNecromancer)
             killer.Notify(GetString("BakerCantBreadApoc"));
 
         else if (HasBread(killer.PlayerId, target.PlayerId))
@@ -329,7 +329,7 @@ internal class Baker : RoleBase
 
         var (breaded, required) = BreadedPlayerCount(player.PlayerId);
         if (breaded < required && (!TransformNoMoreBread.GetBool() || Main.AllAlivePlayerControls.Any(
-            pc => !pc.IsNeutralApocalypse() && !HasBread(player.PlayerId, pc.PlayerId)))) return;
+            pc => (!pc.IsNeutralApocalypse() || Main.PlayerStates[pc.PlayerId].IsNecromancer) && !HasBread(player.PlayerId, pc.PlayerId)))) return;
 
         Logger.Info($"{player.GetRealName()} transformed to Famine with {breaded}/{required} bread", "Baker");
         OnRemove(player.PlayerId);
@@ -357,7 +357,6 @@ internal class Famine : RoleBase
     public static readonly Dictionary<byte, HashSet<byte>> FamineList = [];
 
     public override void Add(byte playerId) => FamineList[playerId] = [];
-    public override bool OthersKnowTargetRoleColor(PlayerControl seer, PlayerControl target) => KnowRoleTarget(seer, target);
     public override bool KnowRoleTarget(PlayerControl seer, PlayerControl target) => CustomRoles.Baker.GetStaticRoleClass().KnowRoleTarget(seer, target);
     public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = Baker.FamineStarveCooldown.GetFloat();
     public override void ApplyGameOptions(IGameOptions opt, byte playerId) => opt.SetVision(true);
@@ -390,7 +389,7 @@ internal class Famine : RoleBase
 
     public override bool ForcedCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
-        if (target.IsNeutralApocalypse())
+        if (target.IsNeutralApocalypse() && !Main.PlayerStates[target.PlayerId].IsNecromancer)
             killer.Notify(GetString("FamineCantStarveApoc"));
 
         else if (FamineList[killer.PlayerId].Contains(target.PlayerId))
@@ -446,7 +445,7 @@ internal class Famine : RoleBase
         var deathList = new List<byte>();
         foreach (var pc in Main.AllAlivePlayerControls)
         {
-            if (pc.IsNeutralApocalypse() || Baker.HasBread(famine.PlayerId, pc.PlayerId)
+            if ((pc.IsNeutralApocalypse() && !Main.PlayerStates[pc.PlayerId].IsNecromancer) || Baker.HasBread(famine.PlayerId, pc.PlayerId)
                 || Main.AfterMeetingDeathPlayers.ContainsKey(pc.PlayerId)) continue;
 
             Logger.Info($"{famine.GetRealName()} starving {pc.GetRealName()} because they had no bread", "Famine");

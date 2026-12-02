@@ -1,4 +1,5 @@
 ﻿using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using UnityEngine;
 using static TOHE.Options;
 using static TOHE.Translator;
@@ -73,11 +74,24 @@ internal class Cleanser : RoleBase, IMeetingTargetAbility
         }
         if (CleanserTarget[voter.PlayerId] != byte.MaxValue) return true;
 
+        var targetName = target.GetRealName();
+        if (target.Is(CustomRoles.VoodooMaster))
+        {
+            var voodooMaster = target;
+            var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+            if (doll != null)
+            {
+                target = doll;
+                Utils.SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+            }
+            targetName = voodooMaster.GetRealName();
+        }
+
         AbilityLimit--;
         CleanserTarget[voter.PlayerId] = target.PlayerId;
         Logger.Info($"{voter.GetNameWithRole()} cleansed {target.GetNameWithRole()}", "Cleansed");
         CleansedPlayers.Add(target.PlayerId);
-        Utils.SendMessage(string.Format(GetString("CleanserRemovedRole"), target.GetRealName()), voter.PlayerId, title: Utils.ColorString(Utils.GetRoleColor(CustomRoles.Cleanser), GetString("CleanserTitle")));
+        Utils.SendMessage(string.Format(GetString("CleanserRemovedRole"), targetName), voter.PlayerId, title: Utils.ColorString(Utils.GetRoleColor(CustomRoles.Cleanser), GetString("CleanserTitle")));
         SendSkillRPC();
         return false;
     }

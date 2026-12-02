@@ -3,6 +3,7 @@ using InnerNet;
 using System;
 using System.Text;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using UnityEngine;
 using static TOHE.Options;
 using static TOHE.Translator;
@@ -141,12 +142,47 @@ internal class FortuneTeller : RoleBase, IMeetingTargetAbility
 
         if ((player.AllTasksCompleted() || AccurateCheckMode.GetBool()) && ShowSpecificRole.GetBool())
         {
-            msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(target.GetCustomRole().ToString()));
+            if (target.Is(CustomRoles.VoodooMaster))
+            {
+                var voodooMaster = target;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                    msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), voodooMaster.GetRealName(), GetString(doll.GetCustomRole().ToString()));
+                }
+                else
+                    msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(target.GetCustomRole().ToString()));
+            }
+            else if (Illusionist.IsCovIllusioned(target.PlayerId))
+            {
+                msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCrewmate()).ToList().RandomElement().ToString()));
+            }
+            else if (Illusionist.IsNonCovIllusioned(target.PlayerId))
+            {
+                msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCoven()).ToList().RandomElement().ToString()));
+            }
+            else
+                msg = string.Format(GetString("FortuneTellerCheck.TaskDone"), target.GetRealName(), GetString(target.GetCustomRole().ToString()));
         }
         else if (RandomActiveRoles.GetBool())
         {
+            var targetName = target.GetRealName();
+            if (target.Is(CustomRoles.VoodooMaster))
+            {
+                var voodooMaster = target;
+                var doll = VoodooMaster.GetRandomLiveDoll(voodooMaster);
+                if (doll != null)
+                {
+                    target = doll;
+                    SendMessage(string.Format(GetString("VoodooMasterTargetInMeeting"), doll.GetRealName()), voodooMaster.PlayerId);
+                }
+                targetName = voodooMaster.GetRealName();
+            }
             targetList.Add(target.PlayerId);
             var targetRole = target.GetCustomRole();
+            if (Illusionist.IsCovIllusioned(target.PlayerId)) targetRole = CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCrewmate()).ToList().RandomElement();
+            else if (Illusionist.IsNonCovIllusioned(target.PlayerId)) targetRole = CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCoven()).ToList().RandomElement();
             var activeRoleList = CustomRolesHelper.AllRoles.Where(role => (role.IsEnable() || role.RoleExist(countDead: true)) && role != targetRole && !role.IsAdditionRole()).ToList();
             var count = Math.Min(4, activeRoleList.Count);
             List<CustomRoles> roleList = [targetRole];
@@ -163,14 +199,18 @@ internal class FortuneTeller : RoleBase, IMeetingTargetAbility
                 (roleList[j], roleList[i]) = (roleList[i], roleList[j]);
             }
             var text = GetTargetRoleList([.. roleList]);
-            msg = string.Format(GetString("FortuneTellerCheck.Result"), target.GetRealName(), text);
+            msg = string.Format(GetString("FortuneTellerCheck.Result"), targetName, text);
         }
         else
         {
-            List<CustomRoles[]> completeRoleList = EnumHelper.Achunk<CustomRoles>(chunkSize: 6, shuffle: true, exclude: (x) => !x.IsGhostRole() && !x.IsAdditionRole() && !x.IsVanilla() && x is not CustomRoles.NotAssigned and not CustomRoles.ChiefOfPolice and not CustomRoles.Killer and not CustomRoles.GM);
+            List<CustomRoles[]> completeRoleList = EnumHelper.Achunk<CustomRoles>(chunkSize: 6, shuffle: true, exclude: (x) => !x.IsGhostRole() && !x.IsAdditionRole() && !x.IsVanilla() && x is not CustomRoles.NotAssigned and not CustomRoles.ChiefOfPolice and not CustomRoles.Killer and not CustomRoles.GM and not CustomRoles.Apocalypse and not CustomRoles.Coven);
 
             var targetRole = target.GetCustomRole();
             string text = string.Empty;
+
+            if (Illusionist.IsCovIllusioned(target.PlayerId)) targetRole = CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCrewmate()).ToList().RandomElement();
+            else if (Illusionist.IsNonCovIllusioned(target.PlayerId)) targetRole = CustomRolesHelper.AllRoles.Where(role => role.IsEnable() && !role.IsAdditionRole() && role.IsCoven()).ToList().RandomElement();
+
 
             text = GetTargetRoleList(completeRoleList.FirstOrDefault(x => x.Contains(targetRole)));
 

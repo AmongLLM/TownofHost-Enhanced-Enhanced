@@ -1,6 +1,7 @@
 ﻿using AmongUs.GameOptions;
 using Hazel;
 using TOHE.Roles.Core;
+using TOHE.Roles.Coven;
 using UnityEngine;
 
 namespace TOHE.Patches;
@@ -67,6 +68,14 @@ public static class PhantomRolePatch
     [HarmonyPatch(nameof(PlayerControl.CheckVanish)), HarmonyPrefix]
     private static bool CheckVanish_Prefix(PlayerControl __instance)
     {
+        if (AmongUsClient.Instance.AmHost && GameStates.IsInTask && __instance.IsAlive()
+            && (Dreamweaver.IsInsomnia(__instance.PlayerId) || Poisoner.TryConsumeRoleblock(__instance)))
+        {
+            PhantomAbility.RestoreVisibleButton(__instance);
+            __instance.RpcAppear(false);
+            __instance.RpcResetAbilityCooldown();
+            return false;
+        }
         if (PhantomAbility.IsEnabled(__instance))
         {
             if (PhantomAbility.CanHandle(__instance))
@@ -90,7 +99,7 @@ public static class PhantomRolePatch
 
         foreach (var target in Main.AllPlayerControls)
         {
-            if (!target.IsAlive() || phantom == target || target.AmOwner || !target.HasDesyncRole()) continue;
+            if (!target.IsAlive() || phantom == target || target.AmOwner || (!target.HasDesyncRole() && !target.IsNecromancerState())) continue;
 
             // Set Phantom when his start vanish
             phantom.RpcSetRoleDesync(RoleTypes.Phantom, target.GetClientId());
@@ -142,7 +151,7 @@ public static class PhantomRolePatch
 
         foreach (var target in Main.AllPlayerControls)
         {
-            if (!target.IsAlive() || phantom == target || target.AmOwner || !target.HasDesyncRole()) continue;
+            if (!target.IsAlive() || phantom == target || target.AmOwner || (!target.HasDesyncRole() && !target.IsNecromancerState())) continue;
 
             var clientId = target.GetClientId();
 
@@ -182,7 +191,7 @@ public static class PhantomRolePatch
 
     public static void OnReportDeadBody(PlayerControl seer, bool force)
     {
-        if (InvisibilityList.Count == 0 || !seer.IsAlive() || seer.Data.Role.Role is RoleTypes.Phantom || seer.AmOwner || !seer.HasDesyncRole()) return;
+        if (InvisibilityList.Count == 0 || !seer.IsAlive() || seer.Data.Role.Role is RoleTypes.Phantom || seer.AmOwner || (!seer.HasDesyncRole() && !seer.IsNecromancerState())) return;
 
         foreach (var phantom in InvisibilityList.GetFastEnumerator())
         {
