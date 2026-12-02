@@ -125,9 +125,7 @@ internal class Medusa : CovenManager
             dusa.Notify(GetString("MedusaStoningStart"), StoneDuration.GetFloat());
             if (!originalSpeed.TryAdd(player, Main.AllPlayerSpeed[player])) continue;
             activeStonedPlayers.Add(player);
-            bool couldReport = ReportDeadBodyPatch.CanReport[player];
             Main.AllPlayerSpeed[player] = 0f;
-            ReportDeadBodyPatch.CanReport[player] = false;
             GetPlayerById(player)?.MarkDirtySettings();
             _ = new LateTask(() =>
             {
@@ -136,7 +134,6 @@ internal class Medusa : CovenManager
                 // sometimes it doesn't contain the player for some stupid reason
                 if (originalSpeed.ContainsKey(player)) Main.AllPlayerSpeed[player] = originalSpeed[player];
                 else Main.AllPlayerSpeed[player] = AURoleOptions.PlayerSpeedMod;
-                ReportDeadBodyPatch.CanReport[player] = couldReport;
                 GetPlayerById(player)?.SyncSettings();
                 if (originalSpeed.ContainsKey(player)) originalSpeed.Remove(player);
                 StonedPlayers[dusa.PlayerId].Remove(player);
@@ -144,6 +141,7 @@ internal class Medusa : CovenManager
             }, StoneDuration.GetFloat(), "Medusa Revert Stone");
         }
     }
+    internal static bool IsReportBlocked(byte playerId) => activeStonedPlayers.Contains(playerId);
     public static void SetStoned(PlayerControl player, IGameOptions opt)
     {
         if (activeStonedPlayers.Contains(player.PlayerId) && StonedPlayers.Any(a => a.Value.Contains(player.PlayerId) &&

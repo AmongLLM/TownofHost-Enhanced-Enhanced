@@ -331,7 +331,10 @@ static class ExtendedPlayerControl
         if (!AmongUsClient.Instance.AmHost || !GameStates.IsInGame || player == null) return;
 
         player.Data.RpcSetTasks(new Il2CppStructArray<byte>(0));
-        Main.PlayerStates[player.PlayerId].InitTask(player);
+        var state = Main.PlayerStates[player.PlayerId];
+        state.TaskState.CompletedTasksCount = 0;
+        state.TaskState.hasTasks = false;
+        state.InitTask(player);
     }
     public static void RpcSetPetDesync(this PlayerControl player, string petId, PlayerControl seer)
     {
@@ -1312,8 +1315,12 @@ static class ExtendedPlayerControl
 
         if (!player.HasImpKillButton(considerVanillaShift: false))
             Main.AllPlayerKillCooldown[player.PlayerId] = 300f;
-        else if (Sacrifist.KillCooldownMultiplier != 1f && player.IsPlayerCovenTeam())
-            Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.KillCooldownMultiplier;
+        else
+        {
+            if (Sacrifist.KillCooldownMultiplier != 1f && player.IsPlayerCovenTeam())
+                Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.KillCooldownMultiplier;
+            Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.GetCooldownDebuffMultiplier(player.PlayerId);
+        }
 
         if (Main.AllPlayerKillCooldown[player.PlayerId] == 0)
         {

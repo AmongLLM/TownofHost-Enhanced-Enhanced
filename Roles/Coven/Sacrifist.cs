@@ -38,6 +38,23 @@ internal class Sacrifist : CovenManager
     private static readonly Dictionary<byte, int> speedVersions = [];
     private static readonly Dictionary<byte, NetworkedPlayerInfo.PlayerOutfit> OriginalPlayerSkins = [];
     private static readonly Dictionary<byte, List<byte>> VisionChange = [];
+    private static readonly HashSet<byte> ReportingBlocks = [];
+    private static readonly Dictionary<byte, float> CooldownDebuffs = [];
+
+    internal static bool IsReportBlocked(byte playerId) => ReportingBlocks.Contains(playerId);
+    internal static float GetCooldownDebuffMultiplier(byte playerId) => CooldownDebuffs.GetValueOrDefault(playerId, 1f);
+    internal static void ClearRoundDebuffs()
+    {
+        ReportingBlocks.Clear();
+        var affectedPlayers = CooldownDebuffs.Keys.ToArray();
+        CooldownDebuffs.Clear();
+        foreach (var playerId in affectedPlayers)
+        {
+            var player = GetPlayerById(playerId);
+            player?.ResetKillCooldown();
+            player?.MarkDirtySettings();
+        }
+    }
 
     public override void SetupCustomOption()
     {
@@ -69,6 +86,8 @@ internal class Sacrifist : CovenManager
         speedVersions.Clear();
         OriginalPlayerSkins.Clear();
         VisionChange.Clear();
+        ReportingBlocks.Clear();
+        CooldownDebuffs.Clear();
     }
     public override void Add(byte playerId)
     {
@@ -81,11 +100,32 @@ internal class Sacrifist : CovenManager
         MessageWriter writer = CustomRpcTransport.Start(CustomRPC.SyncRoleSkill, SendOption.Reliable);
         writer.WriteNetObject(_Player);
         writer.Write(DebuffID);
+        if (DebuffID == 6)
+        {
+            writer.Write(randPlayer);
+            foreach (var playerId in new[] { _Player.PlayerId, randPlayer })
+            {
+                var taskState = Main.PlayerStates[playerId].TaskState;
+                writer.WritePacked(taskState.AllTasksCount);
+                writer.Write(taskState.hasTasks);
+            }
+        }
         CustomRpcTransport.Finish(writer);
     }
-    public override void ReceiveRPC(MessageReader reader, PlayerControl NaN)
+    public override void ReceiveRPC(MessageReader reader, PlayerControl player)
     {
         DebuffID = reader.ReadByte();
+        if (DebuffID == 6)
+        {
+            var targetId = reader.ReadByte();
+            foreach (var playerId in new[] { player.PlayerId, targetId })
+            {
+                var taskState = Main.PlayerStates[playerId].TaskState;
+                taskState.AllTasksCount = reader.ReadPackedInt32();
+                taskState.CompletedTasksCount = 0;
+                taskState.hasTasks = reader.ReadBoolean();
+            }
+        }
     }
     public override bool CanUseImpostorVentButton(PlayerControl pc) => true;
 
@@ -188,8 +228,13 @@ internal class Sacrifist : CovenManager
                     break;
                 // Change Cooldown
                 case 2:
-                    Main.AllPlayerKillCooldown[randPlayer] += Main.AllPlayerKillCooldown[randPlayer] * (IncreasedCooldown.GetFloat() / 100);
-                    Main.AllPlayerKillCooldown[sacrifist] += Main.AllPlayerKillCooldown[sacrifist] * (IncreasedCooldown.GetFloat() / 100);
+                    var cooldownMultiplier = 1f + IncreasedCooldown.GetFloat() / 100f;
+                    CooldownDebuffs[randPlayer] = GetCooldownDebuffMultiplier(randPlayer) * cooldownMultiplier;
+                    CooldownDebuffs[sacrifist] = GetCooldownDebuffMultiplier(sacrifist) * cooldownMultiplier;
+                    randPlayerPC.ResetKillCooldown();
+                    randPlayerPC.MarkDirtySettings();
+                    pc.ResetKillCooldown();
+                    pc.MarkDirtySettings();
                     maxDebuffTimer += maxDebuffTimer * (IncreasedCooldown.GetFloat() / 100);
                     Logger.Info($"{pc.GetRealName()} Changed Cooldown for {randPlayerPC.GetRealName()} and self", "Sacrifist");
                     pc.Notify(GetString("SacrifistCooldownDebuff"), 5f);
@@ -221,8 +266,8 @@ internal class Sacrifist : CovenManager
                     break;
                 // Can't Report
                 case 5:
-                    ReportDeadBodyPatch.CanReport[randPlayer] = false;
-                    ReportDeadBodyPatch.CanReport[sacrifist] = false;
+                    ReportingBlocks.Add(randPlayer);
+                    ReportingBlocks.Add(sacrifist);
                     Logger.Info($"{pc.GetRealName()} Made {randPlayerPC.GetRealName()} and self unable to report", "Sacrifist");
                     pc.Notify(GetString("SacrifistReportDebuff"), 5f);
                     break;
@@ -281,7 +326,6 @@ internal class Sacrifist : CovenManager
         var sacrifist = _Player.PlayerId;
         DebuffID = 10;
 
-        ReportDeadBodyPatch.CanReport[randPlayer] = true;
         GetPlayerById(randPlayer)?.ResetKillCooldown();
         if (OriginalPlayerSkins.ContainsKey(randPlayer))
         {
@@ -300,7 +344,6 @@ internal class Sacrifist : CovenManager
         Logger.Info($"Resetting Debuffs for Affected player", "Sacrifist");
 
 
-        ReportDeadBodyPatch.CanReport[sacrifist] = true;
         _Player.ResetKillCooldown();
         maxDebuffTimer = DebuffCooldown.GetFloat();
         if (OriginalPlayerSkins.ContainsKey(sacrifist))

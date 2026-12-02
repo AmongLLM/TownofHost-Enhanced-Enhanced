@@ -747,6 +747,8 @@ class ReportDeadBodyPatch
 {
     public static Dictionary<byte, bool> CanReport = [];
     public static Dictionary<byte, List<NetworkedPlayerInfo>> WaitReport = [];
+    public static bool IsReportAllowed(byte playerId) => CanReport[playerId] &&
+        !Medusa.IsReportBlocked(playerId) && !VoodooMaster.IsReportBlocked(playerId) && !Sacrifist.IsReportBlocked(playerId);
     public static bool Prefix(PlayerControl __instance, [HarmonyArgument(0)] NetworkedPlayerInfo target)
     {
         if (GameStates.IsMeeting || GameStates.IsHideNSeek || AntiBlackout.AirshipRecoveryInProgress) return false;
@@ -762,7 +764,7 @@ class ReportDeadBodyPatch
         if (!GameStates.IsFreePlay && (Options.DisableMeeting.GetBool() ||
             mode is CustomGameMode.FFA or CustomGameMode.CandR or CustomGameMode.Speedrun)) return false;
 
-        if (!CanReport[__instance.PlayerId])
+        if (!IsReportAllowed(__instance.PlayerId))
         {
             WaitReport[__instance.PlayerId].Add(target);
             Logger.Warn($"{__instance.GetNameWithRole().RemoveHtmlTags()} : Reporting is prohibited and will wait until it becomes possible", "ReportDeadBody");
@@ -897,6 +899,7 @@ class ReportDeadBodyPatch
             Main.AllKillers.Clear();
             GuessManager.GuesserGuessed.Clear();
             Main.MurderedThisRound.Clear();
+            Sacrifist.ClearRoundDebuffs();
 
             Logger.Info($"target is null? - {target == null}", "AfterReportTasks");
             Logger.Info($"target.Object is null? - {target?.Object == null}", "AfterReportTasks");
@@ -998,7 +1001,7 @@ class FixedUpdateInNormalGamePatch
         if (__instance == null) return;
 
         byte id = __instance.PlayerId;
-        if (AmongUsClient.Instance.AmHost && GameStates.IsInTask && ReportDeadBodyPatch.CanReport[id] && ReportDeadBodyPatch.WaitReport[id].Any())
+        if (AmongUsClient.Instance.AmHost && GameStates.IsInTask && ReportDeadBodyPatch.IsReportAllowed(id) && ReportDeadBodyPatch.WaitReport[id].Any())
         {
             if (Glitch.HasEnabled && Glitch.OnCheckFixedUpdateReport(id))
             {

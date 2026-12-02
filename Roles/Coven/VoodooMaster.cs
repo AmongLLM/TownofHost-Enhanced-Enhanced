@@ -23,7 +23,6 @@ internal class VoodooMaster : CovenManager
 
     private static readonly Dictionary<byte, List<byte>> Dolls = [];
     private static readonly Dictionary<byte, HashSet<byte>> ReportingBlocks = [];
-    private static readonly Dictionary<byte, bool> PreviousCanReport = [];
 
     public override void SetupCustomOption()
     {
@@ -39,7 +38,6 @@ internal class VoodooMaster : CovenManager
     {
         Dolls.Clear();
         ReportingBlocks.Clear();
-        PreviousCanReport.Clear();
     }
     public override void Add(byte PlayerId)
     {
@@ -86,6 +84,7 @@ internal class VoodooMaster : CovenManager
         return string.Empty;
     }
     public static bool IsDoll(byte pc, byte target) => Dolls.TryGetValue(pc, out var dollList) && dollList.Contains(target);
+    internal static bool IsReportBlocked(byte playerId) => ReportingBlocks.Values.Any(blocked => blocked.Contains(playerId));
     internal static PlayerControl GetRandomLiveDoll(PlayerControl master)
     {
         if (master == null || !Dolls.TryGetValue(master.PlayerId, out var dolls)) return null;
@@ -140,11 +139,7 @@ internal class VoodooMaster : CovenManager
             killer.ResetKillCooldown();
             killer.SetKillCooldown();
             if (HasNecronomicon(killer))
-            {
-                PreviousCanReport.TryAdd(target.PlayerId, ReportDeadBodyPatch.CanReport[target.PlayerId]);
                 ReportingBlocks[killer.PlayerId].Add(target.PlayerId);
-                ReportDeadBodyPatch.CanReport[target.PlayerId] = false;
-            }
         }
         else if (target.IsPlayerCovenTeam() && !CanDollCoven.GetBool()) killer.Notify(GetString("VoodooMasterNoDollCoven"));
         else killer.Notify(GetString("VoodooMasterNoDollsLeft"));
@@ -175,10 +170,7 @@ internal class VoodooMaster : CovenManager
     private static void RemoveDoll(byte masterId, byte targetId)
     {
         if (!Dolls[masterId].Remove(targetId)) return;
-        if (ReportingBlocks[masterId].Remove(targetId) &&
-            !ReportingBlocks.Values.Any(blocked => blocked.Contains(targetId)) &&
-            PreviousCanReport.Remove(targetId, out var canReport))
-            ReportDeadBodyPatch.CanReport[targetId] = canReport;
+        ReportingBlocks[masterId].Remove(targetId);
     }
     private void ClearDolls(byte masterId)
     {
