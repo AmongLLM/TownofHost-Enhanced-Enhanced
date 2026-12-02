@@ -283,7 +283,7 @@ internal class PlagueDoctor : RoleBase
             if (!CustomWinnerHolder.CheckForConvertedWinner(_Player.PlayerId))
             {
                 CustomWinnerHolder.ResetAndSetWinner(CustomWinner.PlagueDoctor);
-                foreach (var plagueDoctor in Main.AllPlayerControls.Where(p => p.Is(CustomRoles.PlagueDoctor)).ToArray())
+                foreach (var plagueDoctor in Main.AllPlayerControls.Where(p => CustomWinnerHolder.IsWinnerByRole(Main.PlayerStates[p.PlayerId], CustomRoles.PlagueDoctor)))
                 {
                     CustomWinnerHolder.WinnerIds.Add(plagueDoctor.PlayerId);
                 }

@@ -104,7 +104,9 @@ internal class SchrodingersCat : RoleBase
         if (pc == null) return;
         if (!pc.Is(CustomRoles.SchrodingersCat)) return;
         if (!teammate.ContainsKey(pc.PlayerId) || teammate[pc.PlayerId] == byte.MaxValue) return;
-        if (CustomWinnerHolder.WinnerIds.Contains(teammate[pc.PlayerId]) || Main.PlayerStates.TryGetValue(teammate[pc.PlayerId], out var ps) && CustomWinnerHolder.WinnerRoles.Contains(ps.MainRole))
+        if (CustomWinnerHolder.WinnerIds.Contains(teammate[pc.PlayerId])
+            || Main.PlayerStates.TryGetValue(teammate[pc.PlayerId], out var ps)
+                && CustomWinnerHolder.WinnerRoles.Contains(ps.MainRole) && CustomWinnerHolder.IsWinnerByRole(ps, ps.MainRole))
         {
             CustomWinnerHolder.WinnerIds.Add(pc.PlayerId);
             CustomWinnerHolder.AdditionalWinnerTeams.Add(AdditionalWinners.SchrodingersCat);

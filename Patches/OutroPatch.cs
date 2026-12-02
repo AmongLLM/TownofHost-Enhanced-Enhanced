@@ -118,7 +118,7 @@ class EndGamePatch
         }
         foreach (var team in CustomWinnerHolder.WinnerRoles.ToArray())
         {
-            winner.AddRange(Main.AllPlayerControls.Where(p => p.Is(team) && !winner.Contains(p)));
+            winner.AddRange(Main.AllPlayerControls.Where(p => CustomWinnerHolder.IsWinnerByRole(Main.PlayerStates[p.PlayerId], team) && !winner.Contains(p)));
         }
 
         Main.winnerNameList.Clear();

@@ -68,7 +68,7 @@ public static class CustomWinnerHolder
                 case CustomRoles.Charmed:
                     ResetAndSetWinner(CustomWinner.Cultist);
                     return true;
-                case CustomRoles.Infectious:
+                case CustomRoles.Infected:
                     ResetAndSetWinner(CustomWinner.Infectious);
                     return true;
                 case CustomRoles.Contagious:
@@ -80,15 +80,27 @@ public static class CustomWinnerHolder
                     return true;
             }
         }
+        if (Main.PlayerStates[playerId].IsNecromancer)
+        {
+            ResetAndSetWinner(CustomWinner.Coven);
+            WinnerIds.UnionWith(Main.AllPlayerControls.Where(IsCovenWinner).Select(pc => pc.PlayerId));
+            return true;
+        }
         return false;
+    }
+
+    internal static bool IsWinnerByRole(PlayerState state, CustomRoles role)
+    {
+        if (role > CustomRoles.NotAssigned) return state.SubRoles.Contains(role);
+        return state.MainRole == role && !state.IsNecromancer && !state.SubRoles.Contains(CustomRoles.Enchanted);
     }
 
     internal static bool IsCovenWinner(PlayerControl pc)
     {
         var state = Main.PlayerStates[pc.PlayerId];
-        return pc.Is(CustomRoles.Enchanted)
-            || (state.countTypes == CountTypes.Coven && state.IsPlayerCovenTeam())
-            || (pc.Is(CustomRoles.Soulless) && (pc.IsPlayerCoven() || state.IsNecromancer));
+        return state.IsPlayerCovenTeam()
+            && (pc.Is(CustomRoles.Enchanted) || state.countTypes == CountTypes.Coven
+                || (pc.Is(CustomRoles.Soulless) && (pc.IsPlayerCoven() || state.IsNecromancer)));
     }
 
     public static MessageWriter WriteTo(MessageWriter writer)

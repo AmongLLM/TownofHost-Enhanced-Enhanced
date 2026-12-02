@@ -90,7 +90,9 @@ class GameEndCheckerForNormal
 
     private static bool IsTeamWinner(PlayerControl pc, CountTypes countType, CustomWinner team)
     {
-        if (pc.IsNecromancerState() || pc.Is(CustomRoles.Enchanted)) return false;
+        if (pc.IsNecromancerState() || pc.Is(CustomRoles.Enchanted))
+            return team == CustomWinner.Crewmate && pc.Is(CustomRoles.Admired)
+                || team == CustomWinner.Impostor && pc.Is(CustomRoles.Madmate);
 
         return team == CustomWinner.Crewmate
             ? (pc.Is(Custom_Team.Crewmate) && (countType == CountTypes.Crew || pc.Is(CustomRoles.Soulless))) ||
@@ -149,7 +151,8 @@ class GameEndCheckerForNormal
             }
             foreach (var pc in Main.AllPlayerControls)
             {
-                var countType = Main.PlayerStates[pc.PlayerId].countTypes;
+                var state = Main.PlayerStates[pc.PlayerId];
+                var countType = state.countTypes;
 
                 switch (WinnerTeam)
                 {
@@ -181,7 +184,7 @@ class GameEndCheckerForNormal
                         }
                         break;
                     case CustomWinner.Cultist:
-                        if ((pc.Is(CustomRoles.Charmed) || pc.Is(CustomRoles.Cultist)) && !WinnerIds.Contains(pc.PlayerId))
+                        if ((pc.Is(CustomRoles.Charmed) || IsWinnerByRole(state, CustomRoles.Cultist)) && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
                         }
@@ -193,25 +196,25 @@ class GameEndCheckerForNormal
                         }
                         break;
                     case CustomWinner.Infectious:
-                        if ((pc.Is(CustomRoles.Infected) || pc.Is(CustomRoles.Infectious)) && !WinnerIds.Contains(pc.PlayerId))
+                        if ((pc.Is(CustomRoles.Infected) || IsWinnerByRole(state, CustomRoles.Infectious)) && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
                         }
                         break;
                     case CustomWinner.PlagueDoctor:
-                        if (pc.Is(CustomRoles.PlagueDoctor) && !WinnerIds.Contains(pc.PlayerId))
+                        if (IsWinnerByRole(state, CustomRoles.PlagueDoctor) && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
                         }
                         break;
                     case CustomWinner.Virus:
-                        if ((pc.Is(CustomRoles.Contagious) || pc.Is(CustomRoles.Virus)) && !WinnerIds.Contains(pc.PlayerId))
+                        if ((pc.Is(CustomRoles.Contagious) || IsWinnerByRole(state, CustomRoles.Virus)) && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
                         }
                         break;
                     case CustomWinner.Jackal:
-                        if ((pc.Is(CustomRoles.Sidekick) || pc.Is(CustomRoles.Recruit) || pc.Is(CustomRoles.Jackal)) && !WinnerIds.Contains(pc.PlayerId))
+                        if ((IsWinnerByRole(state, CustomRoles.Sidekick) || pc.Is(CustomRoles.Recruit) || IsWinnerByRole(state, CustomRoles.Jackal)) && !WinnerIds.Contains(pc.PlayerId))
                         {
                             WinnerIds.Add(pc.PlayerId);
                         }
@@ -398,7 +401,7 @@ class GameEndCheckerForNormal
                             break;
                         case CustomRoles.Romantic:
                             if (Romantic.BetPlayer.TryGetValue(pc.PlayerId, out var betTarget)
-                                && (WinnerIds.Contains(betTarget) || (Main.PlayerStates.TryGetValue(betTarget, out var betTargetPS) && WinnerRoles.Contains(betTargetPS.MainRole))))
+                                && (WinnerIds.Contains(betTarget) || (Main.PlayerStates.TryGetValue(betTarget, out var betTargetPS) && WinnerRoles.Contains(betTargetPS.MainRole) && IsWinnerByRole(betTargetPS, betTargetPS.MainRole))))
                             {
                                 WinnerIds.Add(pc.PlayerId);
                                 AdditionalWinnerTeams.Add(AdditionalWinners.Romantic);
@@ -414,7 +417,7 @@ class GameEndCheckerForNormal
                             {
                                 var lawyertarget = lawerClass.GetTargetId();
                                 if (WinnerIds.Contains(lawyertarget)
-                                    || (Main.PlayerStates.TryGetValue(lawyertarget, out var lawyerTargetPS) && WinnerRoles.Contains(lawyerTargetPS.MainRole)))
+                                    || (Main.PlayerStates.TryGetValue(lawyertarget, out var lawyerTargetPS) && WinnerRoles.Contains(lawyerTargetPS.MainRole) && IsWinnerByRole(lawyerTargetPS, lawyerTargetPS.MainRole)))
                                 {
                                     WinnerIds.Add(pc.PlayerId);
                                     AdditionalWinnerTeams.Add(AdditionalWinners.Lawyer);
@@ -422,7 +425,7 @@ class GameEndCheckerForNormal
                             }
                             break;
                         case CustomRoles.Follower when Follower.BetPlayer.TryGetValue(pc.PlayerId, out var followerTarget)
-                            && (WinnerIds.Contains(followerTarget) || (Main.PlayerStates.TryGetValue(followerTarget, out var followerTargetPS) && WinnerRoles.Contains(followerTargetPS.MainRole))):
+                            && (WinnerIds.Contains(followerTarget) || (Main.PlayerStates.TryGetValue(followerTarget, out var followerTargetPS) && WinnerRoles.Contains(followerTargetPS.MainRole) && IsWinnerByRole(followerTargetPS, followerTargetPS.MainRole))):
                             WinnerIds.Add(pc.PlayerId);
                             AdditionalWinnerTeams.Add(AdditionalWinners.Follower);
                             break;
@@ -559,8 +562,7 @@ class GameEndCheckerForNormal
                 SetGhostRole(ToGhostImpostor: true);
                 continue;
             }
-            bool canWin = WinnerIds.Contains(pc.PlayerId) ||
-                    (!pc.IsNecromancerState() && !pc.Is(CustomRoles.Enchanted) && WinnerRoles.Contains(pc.GetCustomRole()));
+            bool canWin = WinnerIds.Contains(pc.PlayerId) || WinnerRoles.Any(role => IsWinnerByRole(Main.PlayerStates[pc.PlayerId], role));
             bool isCrewmateWin = reason.Equals(GameOverReason.CrewmatesByVote) || reason.Equals(GameOverReason.CrewmatesByTask);
             SetGhostRole(ToGhostImpostor: canWin ^ isCrewmateWin);
             continue;
