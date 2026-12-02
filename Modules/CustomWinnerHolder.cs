@@ -51,6 +51,11 @@ public static class CustomWinnerHolder
     }
     public static bool CheckForConvertedWinner(byte playerId)
     {
+        if (IndependentCoven.GroupOf(Main.PlayerStates[playerId]) is byte group)
+        {
+            IndependentCoven.Win(group);
+            return true;
+        }
         foreach (var role in playerId.GetPlayer()?.GetCustomSubRoles().ToArray())
         {
             if (!(role == CustomRoles.Madmate || role == CustomRoles.Admired || role.IsConverted())) continue;
@@ -74,7 +79,7 @@ public static class CustomWinnerHolder
                 case CustomRoles.Contagious:
                     ResetAndSetWinner(CustomWinner.Virus);
                     return true;
-                case CustomRoles.Enchanted:
+                case CustomRoles.Enchanted when !IndependentCoven.Enabled:
                     ResetAndSetWinner(CustomWinner.Coven);
                     WinnerIds.UnionWith(Main.AllPlayerControls.Where(IsCovenWinner).Select(pc => pc.PlayerId));
                     return true;

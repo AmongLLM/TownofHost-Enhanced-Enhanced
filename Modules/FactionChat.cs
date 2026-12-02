@@ -52,6 +52,7 @@ internal static class FactionChat
         if (!Main.PlayerStates.TryGetValue(player.PlayerId, out var state)) return false;
         // Lovers can use this channel in addition to their current faction's channel.
         if (faction == CustomRoles.Lovers) return state.SubRoles.Contains(CustomRoles.Lovers);
+        if (faction == CustomRoles.Coven && IndependentCoven.Enabled) return IndependentCoven.GroupOf(player).HasValue;
 
         // Converted players may retain their original role and parity count.
         foreach (var addon in state.SubRoles)
@@ -98,6 +99,9 @@ internal static class FactionChat
 
     internal static bool IsCommand(string text) => FindChannel(text.AsSpan().TrimStart(), out _) != null;
 
+    private static bool SharesChannel(PlayerControl sender, PlayerControl recipient, Channel channel) =>
+        channel.Faction != CustomRoles.Coven || !IndependentCoven.Enabled || IndependentCoven.AreAllies(sender, recipient);
+
     // Call only from host dispatch, before public chat is recorded.
     internal static bool TryHandle(PlayerControl sender, string text)
     {
@@ -114,7 +118,7 @@ internal static class FactionChat
             return true;
         }
 
-        var recipients = Main.AllPlayerControls.Where(pc => CanParticipate(pc) && IsMember(pc, channel.Faction)).ToArray();
+        var recipients = Main.AllPlayerControls.Where(pc => CanParticipate(pc) && IsMember(pc, channel.Faction) && SharesChannel(sender, pc, channel)).ToArray();
         if (recipients.Length < 2)
         {
             Send(sender, GetString("FactionChat.Unavailable"), channelName);
@@ -144,12 +148,12 @@ internal static class FactionChat
         var enabled = Channels.Where(channel => channel.Option.GetBool()).ToArray();
         if (enabled.Length == 0) return;
         var players = Main.AllPlayerControls.Where(CanParticipate).ToArray();
-        var channels = enabled.Where(channel => players.Count(pc => IsMember(pc, channel.Faction)) >= 2).ToArray();
         var batch = OfficialAnticheatPolicy.Enabled ? new OfficialPacketBuilder.TargetedTransactionBatch() : null;
         foreach (var player in players)
         {
             if (Blackmailer.CheckBlackmaile(player)) continue;
-            var lines = channels.Where(channel => IsMember(player, channel.Faction))
+            var lines = enabled.Where(channel => IsMember(player, channel.Faction)
+                    && players.Count(pc => IsMember(pc, channel.Faction) && SharesChannel(player, pc, channel)) >= 2)
                 .Select(channel => $"{GetString(channel.NameKey)}: {string.Format(GetString("FactionChat.Usage"), CommandFor(player, channel))}");
             string hint = string.Join('\n', lines);
             if (hint.Length > 0)

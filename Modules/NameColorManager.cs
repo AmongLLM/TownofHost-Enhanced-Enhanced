@@ -52,14 +52,21 @@ public static class NameColorManager
         if (seer.Is(CustomRoles.Madmate) && target.Is(CustomRoles.Madmate) && Madmate.MadmateKnowWhosMadmate.GetBool() && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) color = Main.roleColors[CustomRoles.Madmate];
 
         // Coven
-        if (seer.Is(Custom_Team.Coven) && target.Is(Custom_Team.Coven)) color = Main.roleColors[CustomRoles.Coven];
-        if (seer.Is(CustomRoles.Enchanted) && target.Is(Custom_Team.Coven) && Ritualist.EnchantedKnowsCoven.GetBool()) color = Main.roleColors[CustomRoles.Coven];
-        if (Main.PlayerStates[seer.PlayerId].IsNecromancer && target.Is(Custom_Team.Coven)) color = Main.roleColors[CustomRoles.Coven];
-        if (Main.PlayerStates[target.PlayerId].IsNecromancer && seer.Is(Custom_Team.Coven)) color = Main.roleColors[CustomRoles.Coven];
-        if (seer.Is(Custom_Team.Coven) && target.Is(CustomRoles.Enchanted)) color = Main.roleColors[CustomRoles.Enchanted];
-        if (Main.PlayerStates[seer.PlayerId].IsNecromancer && target.Is(CustomRoles.Enchanted)) color = Main.roleColors[CustomRoles.Enchanted];
-        if (Main.PlayerStates[target.PlayerId].IsNecromancer && seer.Is(CustomRoles.Enchanted)) color = Main.roleColors[CustomRoles.Enchanted];
-        if (seer.Is(CustomRoles.Enchanted) && target.Is(CustomRoles.Enchanted) && Ritualist.EnchantedKnowsEnchanted.GetBool()) color = Main.roleColors[CustomRoles.Enchanted];
+        if (!IndependentCoven.Enabled || IndependentCoven.AreAllies(seer, target))
+        {
+            bool seerCoven = IndependentCoven.Enabled ? seer.IsPlayerCoven() || seer.IsNecromancerState() : seer.Is(Custom_Team.Coven);
+            bool targetCoven = IndependentCoven.Enabled ? target.IsPlayerCoven() || target.IsNecromancerState() : target.Is(Custom_Team.Coven);
+            bool showNativeCoven = !IndependentCoven.Enabled || !seer.Is(CustomRoles.Enchanted);
+            if (seerCoven && targetCoven && showNativeCoven) color = Main.roleColors[CustomRoles.Coven];
+            if (seer.Is(CustomRoles.Enchanted) && targetCoven && Ritualist.EnchantedKnowsCoven.GetBool()) color = Main.roleColors[CustomRoles.Coven];
+            if (Main.PlayerStates[seer.PlayerId].IsNecromancer && targetCoven && showNativeCoven) color = Main.roleColors[CustomRoles.Coven];
+            if (Main.PlayerStates[target.PlayerId].IsNecromancer && seerCoven && showNativeCoven) color = Main.roleColors[CustomRoles.Coven];
+            if (seerCoven && target.Is(CustomRoles.Enchanted) && showNativeCoven) color = Main.roleColors[CustomRoles.Enchanted];
+            if (Main.PlayerStates[seer.PlayerId].IsNecromancer && target.Is(CustomRoles.Enchanted) && showNativeCoven) color = Main.roleColors[CustomRoles.Enchanted];
+            if (Main.PlayerStates[target.PlayerId].IsNecromancer && seer.Is(CustomRoles.Enchanted) &&
+                (!IndependentCoven.Enabled || Ritualist.EnchantedKnowsCoven.GetBool())) color = Main.roleColors[CustomRoles.Enchanted];
+            if (seer.Is(CustomRoles.Enchanted) && target.Is(CustomRoles.Enchanted) && Ritualist.EnchantedKnowsEnchanted.GetBool()) color = Main.roleColors[CustomRoles.Enchanted];
+        }
 
         // Cultist
         if (Cultist.NameRoleColor(seer, target)) color = Main.roleColors[CustomRoles.Cultist];
@@ -72,7 +79,9 @@ public static class NameColorManager
         if (seer.Is(CustomRoles.BountyHunter) && BountyHunter.GetTarget(seer) == target.PlayerId) color = "bf1313";
 
         // Amnesiac
-        if (seer.GetCustomRole() == target.GetCustomRole() && seer.GetCustomRole().IsNK()) color = Main.roleColors[seer.GetCustomRole()];
+        if (seer.GetCustomRole() == target.GetCustomRole() && seer.GetCustomRole().IsNK()
+            && (!IndependentCoven.Enabled || (!IndependentCoven.GroupOf(seer).HasValue && !IndependentCoven.GroupOf(target).HasValue) || IndependentCoven.AreAllies(seer, target)))
+            color = Main.roleColors[seer.GetCustomRole()];
 
         if (seer.Is(CustomRoles.Refugee) && (target.Is(Custom_Team.Impostor)) && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) color = Main.roleColors[CustomRoles.ImpostorTOHE];
         if (seer.Is(Custom_Team.Impostor) && (target.Is(CustomRoles.Refugee)) && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) color = Main.roleColors[CustomRoles.Refugee];

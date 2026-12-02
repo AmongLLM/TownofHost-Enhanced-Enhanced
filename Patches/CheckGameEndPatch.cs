@@ -666,6 +666,7 @@ class GameEndCheckerForNormal
 
             if (Sunnyboy.HasEnabled && Sunnyboy.CheckGameEnd()) return false;
             var neutralRoleCounts = new Dictionary<CountTypes, int>();
+            var independentCovenCounts = new Dictionary<byte, int>();
             var allAlivePlayerList = Main.AllAlivePlayerControls.ToArray();
             int dual = 0, impCount = 0, crewCount = 0, covenCount = 0;
 
@@ -674,7 +675,13 @@ class GameEndCheckerForNormal
                 if (pc == null) continue;
 
                 dual = Paranoia.IsExistInGame(pc) ? 1 : 0;
-                var countType = Main.PlayerStates[pc.PlayerId].countTypes;
+                var state = Main.PlayerStates[pc.PlayerId];
+                var countType = state.countTypes;
+                if (countType == CountTypes.Coven && IndependentCoven.GroupOf(state) is byte group)
+                {
+                    independentCovenCounts[group] = independentCovenCounts.GetValueOrDefault(group) + 1 + dual;
+                    continue;
+                }
                 switch (countType)
                 {
                     case CountTypes.OutOfGame:
@@ -704,7 +711,7 @@ class GameEndCheckerForNormal
 
             int totalNKAlive = neutralRoleCounts.Sum(kvp => kvp.Value);
 
-            if (crewCount == 0 && impCount == 0 && totalNKAlive == 0 && covenCount == 0) // Everyone is dead
+            if (crewCount == 0 && impCount == 0 && totalNKAlive == 0 && covenCount == 0 && independentCovenCounts.Count == 0) // Everyone is dead
             {
                 reason = GameOverReason.ImpostorsByKill;
                 ResetAndSetWinner(CustomWinner.None);
@@ -715,6 +722,16 @@ class GameEndCheckerForNormal
             {
                 reason = GameOverReason.ImpostorsByKill;
                 ResetAndSetWinner(CustomWinner.Lovers);
+                return true;
+            }
+
+            else if (independentCovenCounts.Count > 0)
+            {
+                if (independentCovenCounts.Count != 1 || impCount > 0 || totalNKAlive > 0 || covenCount > 0) return false;
+                var remainingGroup = independentCovenCounts.First();
+                if (crewCount > remainingGroup.Value) return false;
+
+                IndependentCoven.Win(remainingGroup.Key);
                 return true;
             }
 

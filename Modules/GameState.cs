@@ -233,7 +233,10 @@ public class PlayerState(byte playerId)
     public void RemoveSubRole(CustomRoles addOn)
     {
         if (SubRoles.Remove(addOn) && addOn == CustomRoles.Enchanted)
+        {
+            IndependentCoven.RemoveRecruit(PlayerId);
             countTypes = IsNecromancer ? CountTypes.Coven : MainRole.GetCountTypes();
+        }
 
         if (CustomRoleManager.AddonClasses.TryGetValue(addOn, out var IAddon))
         {

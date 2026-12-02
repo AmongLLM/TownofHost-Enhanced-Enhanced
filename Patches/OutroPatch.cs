@@ -236,6 +236,7 @@ class SetEverythingUpPatch
                 __instance.BackgroundBar.material.color = Utils.GetRoleColor(CustomRoles.Egoist);
                 break;
             case CustomWinner.Coven:
+                if (IndependentCoven.Enabled) CustomWinnerText = GetString("IndependentCovenWinner");
                 CustomWinnerColor = Utils.GetRoleColorCode(CustomRoles.Coven);
                 __instance.BackgroundBar.material.color = Utils.GetRoleColor(CustomRoles.Coven);
                 break;

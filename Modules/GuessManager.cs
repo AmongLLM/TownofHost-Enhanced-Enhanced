@@ -329,6 +329,7 @@ public static class GuessManager
     private static bool CanGuessForFaction(PlayerControl player)
     {
         if (player.Is(CustomRoles.Guesser)) return true;
+        if (IndependentCoven.GroupOf(player).HasValue) return Options.NeutralKillersCanGuess.GetBool();
         if (player.IsPlayerCovenTeam()) return Options.CovenCanGuess.GetBool();
 
         var role = player.GetCustomRole();
@@ -567,7 +568,7 @@ public static class GuessManager
 
             if (Options.GuesserMode.GetBool())
             {
-                if (PlayerControl.LocalPlayer.IsPlayerCovenTeam())
+                if (PlayerControl.LocalPlayer.IsPlayerCovenTeam() || IndependentCoven.GroupOf(PlayerControl.LocalPlayer).HasValue)
                 {
                     if (PlayerControl.LocalPlayer.IsAlive() && CanGuessForFaction(PlayerControl.LocalPlayer))
                         CreateGuesserButton(__instance);

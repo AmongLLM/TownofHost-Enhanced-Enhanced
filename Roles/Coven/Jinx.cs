@@ -91,7 +91,7 @@ internal class Jinx : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -132,10 +132,9 @@ internal class Jinx : CovenManager
     }
     public override bool CheckMurderOnOthersTarget(PlayerControl killer, PlayerControl target)
     {
-        if (!IsJinxed(target.PlayerId)) return false;
-
         var jinx = _Player;
         if (!jinx.IsAlive() || jinx.PlayerId == target.PlayerId) return false;
+        if (IndependentCoven.Enabled ? !JinxedPlayers.TryGetValue(jinx.PlayerId, out var targets) || !targets.Contains(target.PlayerId) : !IsJinxed(target.PlayerId)) return false;
 
         var killerRole = killer.GetCustomRole();
         // Not should kill
@@ -145,7 +144,7 @@ internal class Jinx : CovenManager
             or CustomRoles.Deputy)
             return false;
 
-        if (killer.IsPlayerCovenTeam() && !CovenCanDieToJinx.GetBool()) return false;
+        if (IsAlly(jinx, killer) && !CovenCanDieToJinx.GetBool()) return false;
 
         if (jinx.CheckForInvalidMurdering(killer) && jinx.RpcCheckAndMurder(killer, true))
         {
@@ -175,11 +174,13 @@ internal class Jinx : CovenManager
         return false;
     }
     public override string GetMark(PlayerControl seer, PlayerControl seen = null, bool isForMeeting = false)
-        => IsJinxed(seen.PlayerId) ? ColorString(GetRoleColor(CustomRoles.Jinx), "⌘") : string.Empty;
+        => (IndependentCoven.Enabled ? JinxedPlayers.TryGetValue(seer.PlayerId, out var targets) && targets.Contains(seen.PlayerId) : IsJinxed(seen.PlayerId))
+            ? ColorString(GetRoleColor(CustomRoles.Jinx), "⌘") : string.Empty;
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsJinxed(target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        bool jinxed = IndependentCoven.Enabled ? JinxedPlayers.TryGetValue(_Player.PlayerId, out var targets) && targets.Contains(target.PlayerId) : IsJinxed(target.PlayerId);
+        if (jinxed && ((IsAlly(_Player, seer) && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Jinx), "⌘");
         }

@@ -63,7 +63,7 @@ internal class Ritualist : CovenManager
     }
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
-        if (target.IsPlayerCovenTeam())
+        if (IsAlly(killer, target))
         {
             killer.Notify(GetString("CovenDontKillOtherCoven"));
             return false;
@@ -260,6 +260,8 @@ internal class Ritualist : CovenManager
         {
             Logger.Info("Set converted: " + target.GetNameWithRole().RemoveHtmlTags() + " to " + addon.ToString(), "Ritualist Assign");
             target.RpcSetCustomRole(addon);
+            if (addon == CustomRoles.Enchanted && IndependentCoven.Enabled)
+                IndependentCoven.Recruit(killer, target);
             if (addon is CustomRoles.Admired)
             {
                 Admirer.AdmiredList[killer.PlayerId].Add(target.PlayerId);
@@ -295,11 +297,11 @@ internal class Ritualist : CovenManager
         }
         return false;
     }
-    public static bool CanBeConverted(PlayerControl target, CustomRoles addon)
+    public static bool CanBeConverted(PlayerControl recruiter, PlayerControl target, CustomRoles addon)
     {
         if (target.IsTransformedNeutralApocalypse() && !TNACanBeRitualed.GetBool()) return false;
 
-        return !target.IsPlayerCovenTeam()
+        return !IsAlly(recruiter, target)
             || (addon is not (CustomRoles.Enchanted or CustomRoles.NotAssigned) && ConvertedRitCanTargetCoven.GetBool());
     }
 }

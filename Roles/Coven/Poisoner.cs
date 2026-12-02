@@ -67,7 +67,7 @@ internal class Poisoner : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;

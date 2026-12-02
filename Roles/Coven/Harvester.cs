@@ -51,7 +51,7 @@ internal class Harvester : CovenManager
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
+        if (HasNecronomicon(killer) && !IsAlly(killer, target))
         {
             return true;
         }
@@ -90,7 +90,7 @@ internal class Harvester : CovenManager
         if (harvester == null) return;
         if (!harvester.IsAlive()) return;
         // this code is so bad, but it works
-        if (killer.IsPlayerCovenTeam())
+        if (IsAlly(harvester, killer))
         {
             var stolen = 0;
             List<CustomRoles> addons = new(deadPlayer.GetCustomSubRoles());
@@ -105,7 +105,7 @@ internal class Harvester : CovenManager
             }
             Logger.Info($"{deadPlayer.GetNameWithRole()}'s addons given to {killer.GetNameWithRole()}; {stolen} addons stolen total", "Harvester");
         }
-        else if (HasNecronomicon(harvester) && !killer.IsPlayerCovenTeam())
+        else if (HasNecronomicon(harvester) && !IsAlly(harvester, killer))
         {
             var stolen = 0;
             List<CustomRoles> addons = new(deadPlayer.GetCustomSubRoles());

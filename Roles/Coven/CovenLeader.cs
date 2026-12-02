@@ -46,7 +46,7 @@ internal class CovenLeader : CovenManager
         if (killer == null || target == null) return false;
         if (killer.CheckDoubleTrigger(target, () => { Retrain(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
+            if (HasNecronomicon(killer) && !IsAlly(killer, target))
             {
                 return true;
             }
@@ -62,7 +62,8 @@ internal class CovenLeader : CovenManager
             killer.Notify(GetString("CovenLeaderNoRetrain"));
             return;
         }
-        if (!HasNecronomicon(killer) && killer.IsPlayerCoven() && !target.IsPlayerCoven())
+        if (!HasNecronomicon(killer) && killer.IsPlayerCoven() &&
+            (!target.IsPlayerCoven() || (IndependentCoven.Enabled && !IsAlly(killer, target))))
         {
             killer.Notify(GetString("CovenLeaderRetrainNonCoven"));
             return;
@@ -89,6 +90,7 @@ internal class CovenLeader : CovenManager
             target.RpcChangeRoleBasis(selectedRole);
             target.RpcSetCustomRole(selectedRole);
             target.GetRoleClass()?.OnAdd(target.PlayerId);
+            if (IndependentCoven.Enabled) IndependentCoven.Recruit(killer, target);
             retrainPlayer.Remove(target.PlayerId);
             AbilityLimit--;
             return;
@@ -119,6 +121,7 @@ internal class CovenLeader : CovenManager
             voter.RpcSetCustomRole(offer.Role);
             voter.GetRoleClass()?.OnAdd(voter.PlayerId);
             if (leader.GetBetrayalAddon() != CustomRoles.NotAssigned) voter.RpcSetCustomRole(leader.GetBetrayalAddon());
+            if (IndependentCoven.Enabled) IndependentCoven.Recruit(leader, voter);
             leaderRole.AbilityLimit--;
             SendMessage(string.Format(GetString("CovenLeaderAcceptRetrain"), offer.Role.ToColoredString()), leader.PlayerId);
             SendMessage(string.Format(GetString("RetrainAcceptOffer"), CustomRoles.CovenLeader.ToColoredString(), offer.Role.ToColoredString()), voter.PlayerId);
@@ -141,8 +144,8 @@ internal class CovenLeader : CovenManager
 
     private bool IsHelper(PlayerControl covenLeader, PlayerControl target)
     {
-        var covenList = Main.AllPlayerControls.Where(x => x.IsPlayerCovenTeam()).ToList();
-        return target.Is(CustomRoles.Enchanted) || (target.Is(CustomRoles.Romantic) && Romantic.BetPlayer.TryGetValue(target.PlayerId, out var romanticTarget) && covenList.Contains(GetPlayerById(romanticTarget))) || (target.GetRoleClass() is Lawyer lawyer && covenList.Any(x => x.PlayerId == lawyer.GetTargetId())) || (target.GetRoleClass() is Medic medic && covenList.Any(x => medic.IsProtect(x.PlayerId))) || (target.Is(CustomRoles.Lovers) && covenList.Where(x => x.Is(CustomRoles.Lovers)).Any()) || (target.Is(CustomRoles.Monarch) && covenList.Where(x => x.Is(CustomRoles.Knighted)).Any()) || (target.Is(CustomRoles.Follower) && Follower.BetPlayer.TryGetValue(target.PlayerId, out var followerTarget) && covenList.Contains(GetPlayerById(followerTarget))) || (target.Is(CustomRoles.SchrodingersCat) && SchrodingersCat.teammate.TryGetValue(target.PlayerId, out var catTeammate) && covenList.Contains(GetPlayerById(catTeammate))) || (target.Is(CustomRoles.Crusader) && (target.GetRoleClass() is Crusader crus && covenList.Where(x => crus.ForCrusade.Contains(x.PlayerId)).Any())) ||
+        var covenList = Main.AllPlayerControls.Where(x => IsAlly(covenLeader, x)).ToList();
+        return (target.Is(CustomRoles.Enchanted) && (!IndependentCoven.Enabled || IsAlly(covenLeader, target))) || (target.Is(CustomRoles.Romantic) && Romantic.BetPlayer.TryGetValue(target.PlayerId, out var romanticTarget) && covenList.Contains(GetPlayerById(romanticTarget))) || (target.GetRoleClass() is Lawyer lawyer && covenList.Any(x => x.PlayerId == lawyer.GetTargetId())) || (target.GetRoleClass() is Medic medic && covenList.Any(x => medic.IsProtect(x.PlayerId))) || (target.Is(CustomRoles.Lovers) && covenList.Where(x => x.Is(CustomRoles.Lovers)).Any()) || (target.Is(CustomRoles.Monarch) && covenList.Where(x => x.Is(CustomRoles.Knighted)).Any()) || (target.Is(CustomRoles.Follower) && Follower.BetPlayer.TryGetValue(target.PlayerId, out var followerTarget) && covenList.Contains(GetPlayerById(followerTarget))) || (target.Is(CustomRoles.SchrodingersCat) && SchrodingersCat.teammate.TryGetValue(target.PlayerId, out var catTeammate) && covenList.Contains(GetPlayerById(catTeammate))) || (target.Is(CustomRoles.Crusader) && (target.GetRoleClass() is Crusader crus && covenList.Where(x => crus.ForCrusade.Contains(x.PlayerId)).Any())) ||
             /* converters */(target.Is(CustomRoles.CursedSoul) && covenLeader.Is(CustomRoles.Soulless)) || (target.Is(CustomRoles.Admirer) && covenLeader.Is(CustomRoles.Admired)) || (target.Is(CustomRoles.Cultist) && covenLeader.Is(CustomRoles.Charmed)) || (target.Is(CustomRoles.Jackal) && covenLeader.Is(CustomRoles.Recruit)) || (target.Is(CustomRoles.Gangster) && covenLeader.Is(CustomRoles.Madmate)) || (target.Is(CustomRoles.Infectious) && covenLeader.Is(CustomRoles.Infected)) || (target.Is(CustomRoles.Virus) && covenLeader.Is(CustomRoles.Contagious));
 
     }

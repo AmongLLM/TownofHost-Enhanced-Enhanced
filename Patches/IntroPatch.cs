@@ -610,7 +610,8 @@ class BeginCrewmatePatch
             covTeam.Add(PlayerControl.LocalPlayer);
             foreach (var pc in Main.AllAlivePlayerControls)
             {
-                if (pc.IsPlayerCoven() && pc != PlayerControl.LocalPlayer)
+                if (pc.IsPlayerCoven() && pc != PlayerControl.LocalPlayer &&
+                    (!IndependentCoven.Enabled || IndependentCoven.AreAllies(PlayerControl.LocalPlayer, pc)))
                     covTeam.Add(pc);
             }
             teamToDisplay = covTeam;
@@ -663,7 +664,7 @@ class BeginCrewmatePatch
 
         __instance.ImpostorText.gameObject.SetActive(false);
 
-        switch (role.GetCustomRoleTeam())
+        switch (IndependentCoven.GroupOf(PlayerControl.LocalPlayer).HasValue ? Custom_Team.Neutral : role.GetCustomRoleTeam())
         {
             case Custom_Team.Impostor:
                 __instance.TeamTitle.text = GetString("TeamImpostor");
@@ -932,7 +933,9 @@ class BeginImpostorPatch
             yourTeam.Add(PlayerControl.LocalPlayer);
             foreach (var pc in Main.AllPlayerControls.Where(x => !x.AmOwner)) yourTeam.Add(pc);
             __instance.BeginCrewmate(yourTeam);
-            __instance.overlayHandle.color = new Color32(172, 66, 242, byte.MaxValue);
+            __instance.overlayHandle.color = IndependentCoven.GroupOf(PlayerControl.LocalPlayer).HasValue
+                ? new Color32(127, 140, 141, byte.MaxValue)
+                : new Color32(172, 66, 242, byte.MaxValue);
             return false;
         }
 
@@ -979,7 +982,8 @@ class IntroCutsceneDestroyPatch
             {
                 PlayerControl.LocalPlayer.Data.Role.AffectedByLightAffectors = false;
 
-                foreach (var target in PlayerControl.AllPlayerControls.GetFastEnumerator().Where(x => !x.IsPlayerCoven()))
+                foreach (var target in PlayerControl.AllPlayerControls.GetFastEnumerator().Where(x =>
+                    !x.IsPlayerCoven() || (IndependentCoven.Enabled && !IndependentCoven.AreAllies(PlayerControl.LocalPlayer, x))))
                 {
                     // Set all players as killable players
                     target.Data.Role.CanBeKilled = true;

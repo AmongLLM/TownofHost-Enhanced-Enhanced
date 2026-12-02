@@ -1317,8 +1317,7 @@ static class ExtendedPlayerControl
             Main.AllPlayerKillCooldown[player.PlayerId] = 300f;
         else
         {
-            if (Sacrifist.KillCooldownMultiplier != 1f && player.IsPlayerCovenTeam())
-                Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.KillCooldownMultiplier;
+            Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.GetKillCooldownMultiplier(player);
             Main.AllPlayerKillCooldown[player.PlayerId] *= Sacrifist.GetCooldownDebuffMultiplier(player.PlayerId);
         }
 
@@ -1414,7 +1413,7 @@ static class ExtendedPlayerControl
         }
         return rangePlayers;
     }
-    public static bool IsNeutralKiller(this PlayerControl player) => player.GetCustomRole().IsNK();
+    public static bool IsNeutralKiller(this PlayerControl player) => player.GetCustomRole().IsNK() || IndependentCoven.GroupOf(player).HasValue;
     public static bool IsNeutralBenign(this PlayerControl player) => player.GetCustomRole().IsNB();
     public static bool IsNeutralEvil(this PlayerControl player) => player.GetCustomRole().IsNE();
     public static bool IsNeutralChaos(this PlayerControl player) => player.GetCustomRole().IsNC();
@@ -1452,21 +1451,27 @@ static class ExtendedPlayerControl
     private readonly static LogHandler logger = Logger.Handler("KnowRoleTarget");
     public static bool KnowRoleTarget(PlayerControl seer, PlayerControl target)
     {
+        bool seerCoven = IndependentCoven.Enabled ? seer.IsPlayerCoven() || seer.IsNecromancerState() : seer.Is(Custom_Team.Coven);
+        bool targetCoven = IndependentCoven.Enabled ? target.IsPlayerCoven() || target.IsNecromancerState() : target.Is(Custom_Team.Coven);
         if (Options.CurrentGameMode == CustomGameMode.FFA || GameEndCheckerForNormal.GameIsEnded) return true;
         else if (seer.Is(CustomRoles.GM) || target.Is(CustomRoles.GM) || (PlayerControl.LocalPlayer.PlayerId == seer.PlayerId && Main.GodMode.Value)) return true;
         else if (Options.SeeEjectedRolesInMeeting.GetBool() && Main.PlayerStates[target.PlayerId].deathReason == PlayerState.DeathReason.Vote) return true;
         else if (Altruist.HasEnabled && seer.IsMurderedThisRound()) return false;
         else if (seer.CanSeeOtherRolesAsGhost()) return true;
-        else if (seer.GetCustomRole() == target.GetCustomRole() && seer.GetCustomRole().IsNK()) return true;
+        else if (seer.GetCustomRole() == target.GetCustomRole() && seer.GetCustomRole().IsNK()
+            && (!IndependentCoven.Enabled || (!IndependentCoven.GroupOf(seer).HasValue && !IndependentCoven.GroupOf(target).HasValue) || IndependentCoven.AreAllies(seer, target))) return true;
         else if (Options.LoverKnowRoles.GetBool() && seer.Is(CustomRoles.Lovers) && target.Is(CustomRoles.Lovers)) return true;
         else if (Options.ImpsCanSeeEachOthersRoles.GetBool() && seer.Is(Custom_Team.Impostor) && target.Is(Custom_Team.Impostor) && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) return true;
         else if (Madmate.MadmateKnowWhosImp.GetBool() && seer.Is(CustomRoles.Madmate) && target.Is(Custom_Team.Impostor) && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) return true;
         else if (Madmate.ImpKnowWhosMadmate.GetBool() && target.Is(CustomRoles.Madmate) && seer.Is(Custom_Team.Impostor) && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) return true;
         else if (seer.Is(Custom_Team.Impostor) && target.GetCustomRole().IsGhostRole() && target.GetCustomRole().IsImpostor() && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) return true;
         else if (seer.IsNeutralApocalypse() && target.IsNeutralApocalypse() && !Main.PlayerStates[seer.PlayerId].IsNecromancer && !Main.PlayerStates[target.PlayerId].IsNecromancer) return true;
-        else if (Ritualist.EnchantedKnowsCoven.GetBool() && seer.Is(CustomRoles.Enchanted) && target.Is(Custom_Team.Coven)) return true;
-        else if (target.Is(CustomRoles.Enchanted) && seer.Is(Custom_Team.Coven)) return true;
-        else if (target.Is(Custom_Team.Coven) && seer.Is(Custom_Team.Coven)) return true;
+        else if (Ritualist.EnchantedKnowsCoven.GetBool() && seer.Is(CustomRoles.Enchanted) && targetCoven
+            && (!IndependentCoven.Enabled || IndependentCoven.AreAllies(seer, target))) return true;
+        else if (target.Is(CustomRoles.Enchanted) && seerCoven
+            && (!IndependentCoven.Enabled || (!seer.Is(CustomRoles.Enchanted) && IndependentCoven.AreAllies(seer, target)))) return true;
+        else if (targetCoven && seerCoven
+            && (!IndependentCoven.Enabled || (!seer.Is(CustomRoles.Enchanted) && IndependentCoven.AreAllies(seer, target)))) return true;
         else if (target.GetRoleClass().KnowRoleTarget(seer, target)) return true;
         else if (seer.GetRoleClass().KnowRoleTarget(seer, target)) return true;
         else if (PotionMaster.CovenKnowRoleTarget(seer, target)) return true;
@@ -1488,12 +1493,16 @@ static class ExtendedPlayerControl
     {
         if (seer == null) return false;
         if (target == null) target = seer;
+        bool seerCoven = IndependentCoven.Enabled ? seer.IsPlayerCoven() || seer.IsNecromancerState() : seer.Is(Custom_Team.Coven);
+        bool targetCoven = IndependentCoven.Enabled ? target.IsPlayerCoven() || target.IsNecromancerState() : target.Is(Custom_Team.Coven);
 
         if (seer.PlayerId == target.PlayerId) return true;
         else if (seer.Is(CustomRoles.GM) || target.Is(CustomRoles.GM) || seer.Is(CustomRoles.God) || (seer.IsHost() && Main.GodMode.Value)) return true;
         else if (seer.CanSeeOtherRolesAsGhost()) return true;
         else if (Options.ImpsCanSeeEachOthersAddOns.GetBool() && seer.Is(Custom_Team.Impostor) && target.Is(Custom_Team.Impostor) && !subRole.IsBetrayalAddon()) return true;
-        else if (Options.CovenCanSeeEachOthersAddOns.GetBool() && seer.Is(Custom_Team.Coven) && target.Is(Custom_Team.Coven) && !subRole.IsBetrayalAddon()) return true;
+        else if (Options.CovenCanSeeEachOthersAddOns.GetBool() && seerCoven && targetCoven
+            && !subRole.IsBetrayalAddon() && (!IndependentCoven.Enabled ||
+                (IndependentCoven.AreAllies(seer, target) && (!seer.Is(CustomRoles.Enchanted) || Ritualist.EnchantedKnowsCoven.GetBool())))) return true;
         else if (Options.ApocCanSeeEachOthersAddOns.GetBool() && seer.IsNeutralApocalypse() && target.IsNeutralApocalypse() && !subRole.IsBetrayalAddon()) return true;
 
         else if ((subRole is CustomRoles.Madmate
@@ -1524,9 +1533,10 @@ static class ExtendedPlayerControl
             else if (seer.Is(CustomRoles.Egoist) && target.Is(CustomRoles.Egoist) && Egoist.ImpEgoistVisibalToAllies.GetBool())
                 return true;
         }
-        if (seer.Is(Custom_Team.Coven))
+        if (IndependentCoven.Enabled ? seer.IsPlayerCoven() || seer.IsNecromancerState() : seer.Is(Custom_Team.Coven))
         {
-            if (target.Is(CustomRoles.Enchanted) && Ritualist.EnchantedKnowsCoven.GetBool()) return true;
+            if (target.Is(CustomRoles.Enchanted) && Ritualist.EnchantedKnowsCoven.GetBool()
+                && (!IndependentCoven.Enabled || IndependentCoven.AreAllies(seer, target))) return true;
         }
         else if (Admirer.HasEnabled && Admirer.CheckKnowRoleTarget(seer, target)) return true;
         else if (Cultist.HasEnabled && Cultist.KnowRole(seer, target)) return true;
@@ -1664,7 +1674,8 @@ static class ExtendedPlayerControl
 
     public static bool Is(this PlayerControl target, CustomRoles role) =>
         role > CustomRoles.NotAssigned ? target.GetCustomSubRoles().Contains(role) : target.GetCustomRole() == role;
-    public static bool Is(this PlayerControl target, Custom_Team type) { return target.GetCustomRole().GetCustomRoleTeam() == type; }
+    public static bool Is(this PlayerControl target, Custom_Team type) =>
+        (IndependentCoven.GroupOf(target).HasValue ? Custom_Team.Neutral : target.GetCustomRole().GetCustomRoleTeam()) == type;
     public static bool Is(this PlayerControl target, RoleTypes type) { return target.GetCustomRole().GetRoleTypes() == type; }
     public static bool Is(this PlayerControl target, CountTypes type) { return target.GetCountTypes() == type; }
     public static bool IsAnySubRole(this PlayerControl target, Func<CustomRoles, bool> predicate) => target != null && target.GetCustomSubRoles().Any() && target.GetCustomSubRoles().Any(predicate);

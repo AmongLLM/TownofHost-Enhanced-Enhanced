@@ -511,7 +511,7 @@ public static class Utils
     public static Color GetTeamColor(PlayerControl player)
     {
         string hexColor = string.Empty;
-        var Team = player.GetCustomRole().GetCustomRoleTeam();
+        var Team = IndependentCoven.GroupOf(player).HasValue ? Custom_Team.Neutral : player.GetCustomRole().GetCustomRoleTeam();
 
         switch (Team)
         {
@@ -2095,7 +2095,8 @@ public static class Utils
                     string RoleText = string.Empty;
                     string Font = "<font=\"VCR SDF\" material=\"VCR Black Outline\">";
 
-                    if (seerRole.IsImpostor()) { RoleText = ColorString(GetTeamColor(seer), GetString("TeamImpostor")); }
+                    if (IndependentCoven.GroupOf(seer).HasValue) { RoleText = ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral")); }
+                    else if (seerRole.IsImpostor()) { RoleText = ColorString(GetTeamColor(seer), GetString("TeamImpostor")); }
                     else if (seerRole.IsCrewmate()) { RoleText = ColorString(GetTeamColor(seer), GetString("TeamCrewmate")); }
                     else if (seerRole.IsNeutral()) { RoleText = ColorString(GetTeamColor(seer), GetString("TeamNeutral")); }
                     else if (seerRole.IsMadmate()) { RoleText = ColorString(GetTeamColor(seer), GetString("TeamMadmate")); }
@@ -2201,7 +2202,8 @@ public static class Utils
                         if (seer.Is(Custom_Team.Impostor) && target.Is(CustomRoles.Snitch) && target.Is(CustomRoles.Madmate) && target.GetPlayerTaskState().IsTaskFinished)
                             TargetMark.Append(ColorString(GetRoleColor(CustomRoles.Impostor), "★"));
 
-                        if ((seer.IsPlayerCoven() && target.IsPlayerCoven()) && (CovenManager.HasNecronomicon(target)))
+                        if (seer.IsPlayerCoven() && target.IsPlayerCoven() && CovenManager.HasNecronomicon(target) &&
+                            (!IndependentCoven.Enabled || IndependentCoven.AreAllies(seer, target)))
                         {
                             TargetMark.Append(Utils.ColorString(Utils.GetRoleColor(CustomRoles.Coven), "♣"));
                         }

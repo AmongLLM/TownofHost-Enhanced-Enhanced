@@ -14,6 +14,7 @@ public static class RoleAssign
         var players = RoleAssignmentCatalog.GetPlayers();
         bool standard = Options.CurrentGameMode == CustomGameMode.Standard;
         int seed = RoundAssignment.Begin(players.Select(pc => pc.PlayerId), standard ? RoleDraft.RoundSeed : null);
+        IndependentCoven.Start(seed);
         if (Options.CurrentGameMode == CustomGameMode.FFA)
             RoleResult = players.ToDictionary(pc => pc.PlayerId, _ => CustomRoles.Killer);
         else if (Options.CurrentGameMode == CustomGameMode.CandR)
@@ -61,15 +62,16 @@ public static class RoleAssign
 
     private static bool NeedsImpostor(RoleAssignmentRequest request, bool useVariableImpostors, ICollection<CustomRoles> roles)
         => useVariableImpostors && request.Quotas[AssignmentTeam.Impostor] == 0 && !Options.NoGameEnd.GetBool()
-            && WouldEndWithoutImpostors(roles);
+            && WouldEndWithoutImpostors(roles, IndependentCoven.IsSelected(request.Seed));
 
-    private static bool WouldEndWithoutImpostors(ICollection<CustomRoles> roles)
+    private static bool WouldEndWithoutImpostors(ICollection<CustomRoles> roles, bool independentCoven)
     {
         // Preview the standard living-player check before roles and add-ons are applied.
         if (roles.Contains(CustomRoles.Sunnyboy) && roles.Count(role => role != CustomRoles.GM) > 1) return false;
 
         var factions = roles.Select(role => role.GetCountTypes()).ToLookup(type => type);
         if (factions.Contains(CountTypes.Impostor)) return false;
+        if (independentCoven && factions[CountTypes.Coven].Skip(1).Any()) return false;
 
         var neutralFactions = factions.Where(faction => faction.Key is not (CountTypes.Crew or CountTypes.None or CountTypes.OutOfGame))
             .ToArray();

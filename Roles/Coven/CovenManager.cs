@@ -95,8 +95,12 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
         && (player.IsPlayerCoven() || player.IsNecromancerState())
         && (player.IsPlayerCovenTeam() || player.Is(CustomRoles.Soulless));
 
+    internal static bool IsAlly(PlayerControl actor, PlayerControl target) => target != null &&
+        (IndependentCoven.Enabled ? IndependentCoven.AreAllies(actor, target) : target.IsPlayerCovenTeam());
+
     public static void GiveNecronomicon()
     {
+        if (IndependentCoven.Enabled) return;
         var pcList = Main.AllAlivePlayerControls.Where(CanHoldNecronomicon).ToList();
         if (pcList.Any())
         {
@@ -113,18 +117,25 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
     }
     public static void GiveNecronomicon(byte target)
     {
+        if (IndependentCoven.Enabled) return;
         necroHolder = target;
         GetPlayerById(necroHolder).Notify(GetString("NecronomiconNotification"));
         SendRPC(necroHolder);
     }
     public static void GiveNecronomicon(PlayerControl target)
     {
+        if (IndependentCoven.Enabled) return;
         necroHolder = target.PlayerId;
         GetPlayerById(necroHolder).Notify(GetString("NecronomiconNotification"));
         SendRPC(necroHolder);
     }
     public static void CheckNecroVotes()
     {
+        if (IndependentCoven.Enabled)
+        {
+            necroVotes.Clear();
+            return;
+        }
         foreach (var vote in necroVotes.ToArray())
         {
             if (!CanHoldNecronomicon(GetPlayerById(vote.Key)) || !CanHoldNecronomicon(GetPlayerById(vote.Value)))
@@ -176,12 +187,16 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
 
     public static void NecronomiconCheck()
     {
+        if (IndependentCoven.Enabled) return;
         if (!CanHoldNecronomicon(GetPlayerById(necroHolder)))
         {
             GiveNecronomicon();
         }
     }
-    public static bool HasNecronomicon(PlayerControl pc) => necroHolder == pc.PlayerId;
-    public static bool HasNecronomicon(byte playerId) => necroHolder == playerId;
+    public static bool HasNecronomicon(PlayerControl pc) => pc != null && (IndependentCoven.Enabled
+        ? (pc.IsPlayerCoven() || pc.IsNecromancerState()) && IndependentCoven.GroupOf(pc).HasValue
+        : necroHolder == pc.PlayerId);
+    public static bool HasNecronomicon(byte playerId) => IndependentCoven.Enabled
+        ? HasNecronomicon(GetPlayerById(playerId)) : necroHolder == playerId;
 
 }

@@ -23,7 +23,7 @@ public static class AddonEligibility
         // Only add-ons
         if (!role.IsAdditionRole() || pc == null) return false;
 
-        if (Options.AddonCanBeSettings.TryGetValue(role, out var o) && ((!o.Imp.GetBool() && pc.GetCustomRole().IsImpostor()) || (!o.Neutral.GetBool() && pc.GetCustomRole().IsNeutral()) || (!o.Crew.GetBool() && pc.GetCustomRole().IsCrewmate()) || (!o.Coven.GetBool() && pc.GetCustomRole().IsCoven())))
+        if (Options.AddonCanBeSettings.TryGetValue(role, out var o) && ((!o.Imp.GetBool() && pc.Is(Custom_Team.Impostor)) || (!o.Neutral.GetBool() && pc.Is(Custom_Team.Neutral)) || (!o.Crew.GetBool() && pc.Is(Custom_Team.Crewmate)) || (!o.Coven.GetBool() && pc.Is(Custom_Team.Coven))))
             return false;
 
         // if player already has this addon
@@ -73,11 +73,10 @@ public static class AddonEligibility
                 break;
 
             case CustomRoles.Guesser:
-                var mainRole = pc.GetCustomRole();
                 if (pc.IsPlayerCovenTeam() ? !Guesser.CovenCanBeGuesser.GetBool()
-                    : (mainRole.IsCrewmate() && !Guesser.CrewCanBeGuesser.GetBool())
-                    || (mainRole.IsNeutral() && !Guesser.NeutralCanBeGuesser.GetBool())
-                    || (mainRole.IsImpostor() && !Guesser.ImpCanBeGuesser.GetBool()))
+                    : (pc.Is(Custom_Team.Crewmate) && !Guesser.CrewCanBeGuesser.GetBool())
+                    || (pc.Is(Custom_Team.Neutral) && !Guesser.NeutralCanBeGuesser.GetBool())
+                    || (pc.Is(Custom_Team.Impostor) && !Guesser.ImpCanBeGuesser.GetBool()))
                     return false;
 
                 if ((pc.Is(CustomRoles.Specter) && !Specter.CanGuess.GetBool())

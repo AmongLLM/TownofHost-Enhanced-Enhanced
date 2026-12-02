@@ -129,6 +129,7 @@ internal class Oracle : RoleBase, IMeetingTargetAbility
                     if (target.Is(CustomRoles.Admired)) text = "Crewmate";
                     else if (Illusionist.IsCovIllusioned(target.PlayerId)) text = "Crewmate";
                     else if (Illusionist.IsNonCovIllusioned(target.PlayerId)) text = "Coven";
+                    else if (IndependentCoven.GroupOf(target).HasValue) text = "Neutral";
                     else if (target.GetCustomRole().IsImpostorTeamV2() || target.GetCustomSubRoles().Any(role => role.IsImpostorTeamV2())) text = "Impostor";
                     else if (target.GetCustomRole().IsNeutralTeamV2() || target.GetCustomSubRoles().Any(role => role.IsNeutralTeamV2())) text = "Neutral";
                     else if (target.IsPlayerCoven() || target.Is(CustomRoles.Enchanted)) text = "Coven";
@@ -139,7 +140,7 @@ internal class Oracle : RoleBase, IMeetingTargetAbility
                     if (Illusionist.IsCovIllusioned(target.PlayerId)) text = "Crewmate";
                     else if (Illusionist.IsNonCovIllusioned(target.PlayerId)) text = "Coven";
                     else if (target.Is(Custom_Team.Impostor) && !target.Is(CustomRoles.Trickster)) text = "Impostor";
-                    else if (target.GetCustomRole().IsNeutral()) text = "Neutral";
+                    else if (target.Is(Custom_Team.Neutral)) text = "Neutral";
                     else if (target.Is(Custom_Team.Coven)) text = "Coven";
                     else text = "Crewmate";
                 }

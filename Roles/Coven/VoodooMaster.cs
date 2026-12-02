@@ -77,7 +77,7 @@ internal class VoodooMaster : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsDoll(_Player.PlayerId, target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsDoll(_Player.PlayerId, target.PlayerId) && ((IsAlly(_Player, seer) && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.VoodooMaster), "✂");
         }
@@ -115,7 +115,7 @@ internal class VoodooMaster : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -128,7 +128,7 @@ internal class VoodooMaster : CovenManager
     private void SetDoll(PlayerControl killer, PlayerControl target)
     {
         if (IsDoll(killer.PlayerId, target.PlayerId)) return;
-        if (AbilityLimit > 0 && (!target.IsPlayerCovenTeam() || CanDollCoven.GetBool()))
+        if (AbilityLimit > 0 && (!IsAlly(killer, target) || CanDollCoven.GetBool()))
         {
             Dolls[killer.PlayerId].Add(target.PlayerId);
             AbilityLimit--;
@@ -141,13 +141,13 @@ internal class VoodooMaster : CovenManager
             if (HasNecronomicon(killer))
                 ReportingBlocks[killer.PlayerId].Add(target.PlayerId);
         }
-        else if (target.IsPlayerCovenTeam() && !CanDollCoven.GetBool()) killer.Notify(GetString("VoodooMasterNoDollCoven"));
+        else if (IsAlly(killer, target) && !CanDollCoven.GetBool()) killer.Notify(GetString("VoodooMasterNoDollCoven"));
         else killer.Notify(GetString("VoodooMasterNoDollsLeft"));
     }
     public override bool OnCheckMurderAsTarget(PlayerControl killer, PlayerControl target)
     {
         if (Dolls[_Player.PlayerId].Count < 1) return true;
-        if (killer.IsPlayerCovenTeam()) return true;
+        if (IsAlly(target, killer)) return true;
 
         PlayerControl ChoosenTarget = GetRandomLiveDoll(target);
         if (ChoosenTarget == null) return true;
@@ -189,7 +189,7 @@ internal class VoodooMaster : CovenManager
     {
         if (!IsDoll(_Player.PlayerId, target.PlayerId)) return false;
         if (!HasNecronomicon(_Player)) return false;
-        if (!killer.IsPlayerCovenTeam() || NecroAbilityCanKillCov.GetBool())
+        if (!IsAlly(_Player, killer) || NecroAbilityCanKillCov.GetBool())
         {
             killer.SetDeathReason(PlayerState.DeathReason.Sacrifice);
             killer.SetRealKiller(target);

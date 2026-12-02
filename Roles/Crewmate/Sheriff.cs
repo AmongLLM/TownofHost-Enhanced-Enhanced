@@ -120,7 +120,7 @@ internal class Sheriff : RoleBase
         if ((CanBeKilledBySheriff(target) && !(SetNonCrewCanKill.GetBool() && killer.IsNonCrewSheriff() || SidekickSheriffCanGoBerserk.GetBool() && killer.Is(CustomRoles.Recruit)))
             || (SidekickSheriffCanGoBerserk.GetBool() && killer.Is(CustomRoles.Recruit))
             || (SetNonCrewCanKill.GetBool() && killer.IsNonCrewSheriff()
-                 && ((target.GetCustomRole().IsImpostor() && NonCrewCanKillImp.GetBool()) || (target.GetCustomRole().IsCrewmate() && NonCrewCanKillCrew.GetBool()) || (target.GetCustomRole().IsNeutral() && NonCrewCanKillNeutral.GetBool()) || (target.GetCustomRole().IsCoven() && NonCrewCanKillCoven.GetBool())))
+                 && ((target.Is(Custom_Team.Impostor) && NonCrewCanKillImp.GetBool()) || (target.Is(Custom_Team.Crewmate) && NonCrewCanKillCrew.GetBool()) || (target.Is(Custom_Team.Neutral) && NonCrewCanKillNeutral.GetBool()) || (target.Is(Custom_Team.Coven) && NonCrewCanKillCoven.GetBool())))
             )
         {
             killer.ResetKillCooldown();
@@ -170,13 +170,10 @@ internal class Sheriff : RoleBase
         {
             CustomRoles.Trickster => false,
             var r when cRole.IsTNA() => false,
-            _ => cRole.GetCustomRoleTeam() switch
-            {
-                Custom_Team.Impostor => true,
-                Custom_Team.Neutral => CanKillNeutrals.GetBool() && (CanKillNeutralsMode.GetValue() == 0 || (!KillTargetOptions.TryGetValue(cRole, out var option) || option.GetBool())),
-                Custom_Team.Coven => CanKillCoven.GetBool(),
-                _ => CanKill,
-            }
+            _ when player.Is(Custom_Team.Impostor) => true,
+            _ when player.Is(Custom_Team.Neutral) => CanKillNeutrals.GetBool() && (CanKillNeutralsMode.GetValue() == 0 || (!KillTargetOptions.TryGetValue(cRole, out var option) || option.GetBool())),
+            _ when player.Is(Custom_Team.Coven) => CanKillCoven.GetBool(),
+            _ => CanKill,
         };
     }
     public override void SetAbilityButtonText(HudManager hud, byte id)

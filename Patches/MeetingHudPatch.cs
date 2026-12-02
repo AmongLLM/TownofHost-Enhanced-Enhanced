@@ -455,7 +455,9 @@ class CheckForEndVotingPatch
         foreach (var pc in Main.AllAlivePlayerControls)
         {
             var pc_role = pc.GetCustomRole();
-            if (pc_role.IsImpostor() && pc != exiledPlayer.Object)
+            if (IndependentCoven.GroupOf(pc).HasValue && pc != exiledPlayer.Object)
+                neutralnum++;
+            else if (pc_role.IsImpostor() && pc != exiledPlayer.Object)
                 impnum++;
             else if (pc_role.IsNK() && pc != exiledPlayer.Object)
                 neutralnum++;
@@ -470,7 +472,10 @@ class CheckForEndVotingPatch
                 name = string.Format(GetString("PlayerExiled"), realName);
                 break;
             case 1:
-                if (player.GetCustomRole().IsImpostor() || player.Is(CustomRoles.Parasite) || player.Is(CustomRoles.Crewpostor) || player.Is(CustomRoles.Refugee))
+                if (IndependentCoven.GroupOf(player).HasValue)
+                    name = string.Format(GetString("BelongTo"), realName, ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral")));
+
+                else if (player.GetCustomRole().IsImpostor() || player.Is(CustomRoles.Parasite) || player.Is(CustomRoles.Crewpostor) || player.Is(CustomRoles.Refugee))
                     name = string.Format(GetString("BelongTo"), realName, ColorString(GetRoleColor(CustomRoles.Impostor), GetString("TeamImpostor")));
 
                 else if (player.GetCustomRole().IsCrewmate())
@@ -488,7 +493,9 @@ class CheckForEndVotingPatch
                 if (Options.ShowTeamNextToRoleNameOnEject.GetBool())
                 {
                     name += " (";
-                    if (player.GetCustomRole().IsImpostor() || player.Is(CustomRoles.Madmate))
+                    if (IndependentCoven.GroupOf(player).HasValue)
+                        name += ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral"));
+                    else if (player.GetCustomRole().IsImpostor() || player.Is(CustomRoles.Madmate))
                         name += ColorString(new Color32(255, 25, 25, byte.MaxValue), GetString("TeamImpostor"));
                     else if (player.GetCustomRole().IsNeutral() || player.Is(CustomRoles.Charmed))
                         name += ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral"));
@@ -670,11 +677,11 @@ class CastVotePatch
         }
 
         // Coven Necronomicon Voting
-        if (CovenManager.CanHoldNecronomicon(voter) && Main.AllAlivePlayerControls.Count(CovenManager.CanHoldNecronomicon) == 1)
+        if (!IndependentCoven.Enabled && CovenManager.CanHoldNecronomicon(voter) && Main.AllAlivePlayerControls.Count(CovenManager.CanHoldNecronomicon) == 1)
         {
             Logger.Info("Solo Coven, Necronomicon Votes will not Activate", "CastVotePatch");
         }
-        else if (suspectPlayerId == 253 && CovenManager.CanHoldNecronomicon(voter))
+        else if (!IndependentCoven.Enabled && suspectPlayerId == 253 && CovenManager.CanHoldNecronomicon(voter))
         {
             if (!voter.GetRoleClass().HasVoted)
             {
@@ -684,7 +691,7 @@ class CastVotePatch
                 return false;
             }
         }
-        else if (CovenManager.CanHoldNecronomicon(voter) && CovenManager.CanHoldNecronomicon(target))
+        else if (!IndependentCoven.Enabled && CovenManager.CanHoldNecronomicon(voter) && CovenManager.CanHoldNecronomicon(target))
         {
             if (!voter.GetRoleClass().HasVoted)
             {
@@ -1161,6 +1168,13 @@ class MeetingHudStartPatch
                 }
                 ChatUpdatePatch.DoBlockChat = false;
                 FactionChat.SendMeetingHints();
+                if (IndependentCoven.Enabled && GameStates.IsMeeting)
+                {
+                    var recipients = Main.AllPlayerControls.Where(pc => pc.Data != null && !pc.Data.Disconnected && IndependentCoven.GroupOf(pc).HasValue).ToArray();
+                    if (recipients.Length > 0)
+                        OfficialChat.SendPrivate(PlayerControl.LocalPlayer, GetString("IndependentCovenMeeting"), recipients,
+                            ColorString(GetRoleColor(CustomRoles.Coven), GetString("TeamCoven")));
+                }
             }, 3f, "SetName To Chat");
         }
 

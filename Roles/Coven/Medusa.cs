@@ -97,7 +97,7 @@ internal class Medusa : CovenManager
         if (killer == null || target == null) return false;
         if (killer.CheckDoubleTrigger(target, () => { SetStoned(killer, target); }))
         {
-            if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
+            if (HasNecronomicon(killer) && !IsAlly(killer, target))
             {
                 killer.RpcMurderPlayer(target);
                 killer.ResetKillCooldown();
@@ -156,7 +156,7 @@ internal class Medusa : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsStoned(_Player.PlayerId, target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsStoned(_Player.PlayerId, target.PlayerId) && ((IsAlly(_Player, seer) && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Medusa), "♻");
         }

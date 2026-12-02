@@ -552,6 +552,8 @@ public static class Options
     public static OptionItem CovenRolesMaxPlayer;
     public static OptionItem CovenCanSeeEachOthersAddOns;
     public static OptionItem CovenHasImpVis;
+    public static OptionItem IndependentCovenEnabled;
+    public static OptionItem IndependentCovenChance;
     public static OptionItem CovenImpVisMode;
     public static OptionItem CovenCanVent;
     public static OptionItem CovenVentMode;
@@ -784,6 +786,12 @@ public static class Options
         CovenRolesMaxPlayer = IntegerOptionItem.Create(60027, "CovenRolesMaxPlayer", new(0, 15, 1), 0, TabGroup.CovenRoles, false)
             .SetGameMode(CustomGameMode.Standard)
             .SetValueFormat(OptionFormat.Players);
+        IndependentCovenEnabled = BooleanOptionItem.Create(61008, "IndependentCovenEnabled", false, TabGroup.CovenRoles, false)
+            .SetGameMode(CustomGameMode.Standard);
+        IndependentCovenChance = IntegerOptionItem.Create(61010, "IndependentCovenChance", new(0, 100, 5), 100, TabGroup.CovenRoles, false)
+            .SetGameMode(CustomGameMode.Standard)
+            .SetParent(IndependentCovenEnabled)
+            .SetValueFormat(OptionFormat.Percent);
         CovenHasImpVis = BooleanOptionItem.Create(60028, "CovenHasImpVis", true, TabGroup.CovenRoles, false)
             .SetGameMode(CustomGameMode.Standard)
             .SetHeader(true);

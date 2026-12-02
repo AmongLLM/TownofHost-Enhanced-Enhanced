@@ -162,7 +162,7 @@ internal class MoonDancer : CovenManager
             if (HasNecronomicon(killer))
             {
                 var rd = IRandom.Instance;
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("MoonDancerCantBlastOff"));
                     return false;
@@ -203,7 +203,7 @@ internal class MoonDancer : CovenManager
     private static void SetBatonPass(PlayerControl killer, PlayerControl target)
     {
         if (killer == null || target == null) return;
-        if (target.IsPlayerCovenTeam())
+        if (IsAlly(killer, target))
         {
             BatonPassList[killer.PlayerId].Add(target.PlayerId);
             killer.Notify(GetString("MoonDancerGiveHelpfulAddon"));
@@ -248,7 +248,7 @@ internal class MoonDancer : CovenManager
             CustomRoles addon;
             var helpful = GroupedAddons[AddonTypes.Helpful].Where(availableAddons.Contains).ToList();
             var harmful = GroupedAddons[AddonTypes.Harmful].Where(availableAddons.Contains).ToList();
-            if (player.IsPlayerCovenTeam() || (player.Is(CustomRoles.Lovers) && md.Is(CustomRoles.Lovers)))
+            if (IsAlly(md, player) || (player.Is(CustomRoles.Lovers) && md.Is(CustomRoles.Lovers)))
             {
                 if (helpful.Count <= 0)
                 {

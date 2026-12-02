@@ -448,7 +448,7 @@ public static class CustomRolesHelper
         //Coven Leader cant be recruited when they have the necronomicon
         else if (CovenManager.HasNecronomicon(target.PlayerId) && target.Is(CustomRoles.CovenLeader)) return false;
 
-        if ((recruiter.Is(CustomRoles.Ritualist) || addon == CustomRoles.Enchanted) && !Ritualist.CanBeConverted(target, addon)) return false;
+        if ((recruiter.Is(CustomRoles.Ritualist) || addon == CustomRoles.Enchanted) && !Ritualist.CanBeConverted(recruiter, target, addon)) return false;
 
         return addon switch
         {
@@ -492,6 +492,7 @@ public static class CustomRolesHelper
     public static bool IsPlayerNeutralTeam(this PlayerControl player, bool onlyMainRole = false) => Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsPlayerNeutralTeam(onlyMainRole);
     public static bool IsPlayerNeutralTeam(this PlayerState player, bool onlyMainRole = false)
     {
+        if (IndependentCoven.GroupOf(player, onlyMainRole).HasValue) return true;
         if (!onlyMainRole)
         {
             if (player.SubRoles.Any(x => x is CustomRoles.Admired or CustomRoles.Madmate or CustomRoles.Enchanted /*or CustomRoles.Narc*/)) return false;
@@ -505,6 +506,7 @@ public static class CustomRolesHelper
     public static bool IsPlayerCovenTeam(this PlayerControl player, bool onlyMainRole = false) => Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state.IsPlayerCovenTeam(onlyMainRole);
     public static bool IsPlayerCovenTeam(this PlayerState player, bool onlyMainRole = false)
     {
+        if (IndependentCoven.Enabled) return false;
         if (!onlyMainRole)
         {
             if (player.SubRoles.Contains(CustomRoles.Enchanted)) return true;

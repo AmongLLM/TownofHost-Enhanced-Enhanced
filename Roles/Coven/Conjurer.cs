@@ -81,7 +81,7 @@ internal class Conjurer : CovenManager
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
+        if (HasNecronomicon(killer) && !IsAlly(killer, target))
         {
             return true;
         }
@@ -115,7 +115,7 @@ internal class Conjurer : CovenManager
                     {
                         var dis = GetDistance(pos, player.transform.position);
                         if (dis > ConjureRadius.GetFloat()) continue;
-                        if (player.IsPlayerCovenTeam() && !CovenDiesInBlast.GetBool()) continue;
+                        if (IsAlly(shapeshifter, player) && !CovenDiesInBlast.GetBool()) continue;
                         if (player.IsTransformedNeutralApocalypse()) continue;
                         else
                         {
@@ -151,7 +151,7 @@ internal class Conjurer : CovenManager
                 {
                     var dis = GetDistance(necroBombHolder.transform.position, player.transform.position);
                     if (dis > NecroRadius.GetFloat()) continue;
-                    if (player.IsPlayerCovenTeam() && !CovenDiesInBlast.GetBool()) continue;
+                    if (IsAlly(shapeshifter, player) && !CovenDiesInBlast.GetBool()) continue;
                     if (player.IsTransformedNeutralApocalypse()) continue;
                     else
                     {

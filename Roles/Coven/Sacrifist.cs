@@ -33,7 +33,14 @@ internal class Sacrifist : CovenManager
     private static float maxDebuffTimer;
     private static byte randPlayer;
     private static bool ultimateSacrificeActive;
-    internal static float KillCooldownMultiplier => ultimateSacrificeActive ? 1f - NecroReducedCooldown.GetFloat() / 100f : 1f;
+    private static readonly HashSet<byte> SacrificedGroups = [];
+    internal static float GetKillCooldownMultiplier(PlayerControl player)
+    {
+        bool active = IndependentCoven.Enabled
+            ? IndependentCoven.GroupOf(player) is byte group && SacrificedGroups.Contains(group)
+            : ultimateSacrificeActive && player.IsPlayerCovenTeam();
+        return active ? 1f - NecroReducedCooldown.GetFloat() / 100f : 1f;
+    }
     private static readonly Dictionary<byte, float> originalSpeed = [];
     private static readonly Dictionary<byte, int> speedVersions = [];
     private static readonly Dictionary<byte, NetworkedPlayerInfo.PlayerOutfit> OriginalPlayerSkins = [];
@@ -82,6 +89,7 @@ internal class Sacrifist : CovenManager
         DebuffID = 10;
         randPlayer = byte.MaxValue;
         ultimateSacrificeActive = false;
+        SacrificedGroups.Clear();
         originalSpeed.Clear();
         speedVersions.Clear();
         OriginalPlayerSkins.Clear();
@@ -130,11 +138,12 @@ internal class Sacrifist : CovenManager
     public override bool CanUseImpostorVentButton(PlayerControl pc) => true;
 
     // Sacrifist shouldn't be able to kill at all but if there's solo Sacrifist the game is unwinnable so they can kill when solo
-    public override bool CanUseKillButton(PlayerControl pc) => Main.AllAlivePlayerControls.Where(pc => pc.Is(Custom_Team.Coven)).Count() == 1;
+    public override bool CanUseKillButton(PlayerControl pc) => IndependentCoven.Enabled
+        ? HasNecronomicon(pc) : Main.AllAlivePlayerControls.Where(player => player.Is(Custom_Team.Coven)).Count() == 1;
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
-        if (HasNecronomicon(killer) && !target.IsPlayerCovenTeam())
+        if (HasNecronomicon(killer) && !IsAlly(killer, target))
         {
             return true;
         }
@@ -150,12 +159,13 @@ internal class Sacrifist : CovenManager
             Logger.Info($"{pc.GetRealName()} Started Sacrifice", "Sacrifist");
             if (HasNecronomicon(pc))
             {
-                ultimateSacrificeActive = true;
+                if (IndependentCoven.GroupOf(pc) is byte group) SacrificedGroups.Add(group);
+                else ultimateSacrificeActive = true;
                 pc.SetRealKiller(pc);
                 pc.SetDeathReason(PlayerState.DeathReason.Suicide);
                 pc.RpcMurderPlayer(pc);
                 Logger.Info($"{pc.GetRealName()} Ultimate Sacrifice", "Sacrifist");
-                var covList = Main.AllAlivePlayerControls.Where(x => x.IsPlayerCovenTeam());
+                var covList = Main.AllAlivePlayerControls.Where(x => IsAlly(pc, x));
                 foreach (var cov in covList)
                 {
                     cov.ResetKillCooldown();
@@ -165,7 +175,7 @@ internal class Sacrifist : CovenManager
             }
             if (randPlayer == byte.MaxValue)
             {
-                var target = Main.AllAlivePlayerControls.Where(x => !x.IsPlayerCovenTeam()).ToList().RandomElement();
+                var target = Main.AllAlivePlayerControls.Where(x => !IsAlly(pc, x)).ToList().RandomElement();
                 if (target == null) return;
                 randPlayer = target.PlayerId;
             }
@@ -396,7 +406,7 @@ internal class Sacrifist : CovenManager
         {
             var crewPlayer = Main.AllPlayerControls.FirstOrDefault(a => a.PlayerId == playerVote.PlayerId.Value);
             if (crewPlayer == null || !crewPlayer.IsAlive() || crewPlayer.IsDisconnected() ||
-                crewPlayer.IsPlayerCovenTeam() || crewPlayer.GetCustomRole().IsTNA() ||
+                IsAlly(_Player, crewPlayer) || crewPlayer.GetCustomRole().IsTNA() ||
                 Main.AfterMeetingDeathPlayers.ContainsKey(crewPlayer.PlayerId)) continue;
             killPotentials.Add(crewPlayer);
         }

@@ -110,7 +110,7 @@ internal class Snitch : RoleBase
         return (target.Is(Custom_Team.Impostor) && !target.Is(CustomRoles.Trickster))
             || (target.IsNeutralKiller() && CanFindNeutralKiller)
             || (target.IsNeutralApocalypse() && CanFindNeutralApocalypse)
-            || (target.IsPlayerCoven() && CanFindCoven)
+            || (target.Is(Custom_Team.Coven) && CanFindCoven)
             || (target.Is(CustomRoles.Madmate) && CanFindMadmate)
             || (target.Is(CustomRoles.Rascal) && CanFindMadmate);
     }

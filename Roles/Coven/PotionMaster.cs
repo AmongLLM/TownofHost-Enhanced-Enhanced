@@ -118,7 +118,7 @@ internal class PotionMaster : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
@@ -135,7 +135,7 @@ internal class PotionMaster : CovenManager
         switch (PotionMode)
         {
             case 0:
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("PotionMasterRevealCoven"));
                 }
@@ -148,7 +148,7 @@ internal class PotionMaster : CovenManager
                     SendRPC(PotionMode, killer, target);
                     foreach (var seer in Main.AllPlayerControls)
                     {
-                        if (!seer.IsModded() && (seer.PlayerId == killer.PlayerId || (CovenCanSeeReveals.GetBool() && seer.IsPlayerCovenTeam())))
+                        if (!seer.IsModded() && (seer.PlayerId == killer.PlayerId || (CovenCanSeeReveals.GetBool() && IsAlly(killer, seer))))
                             NotifyRoles(SpecifySeer: seer, SpecifyTarget: target);
                     }
 
@@ -170,7 +170,7 @@ internal class PotionMaster : CovenManager
                     SendRPC(PotionMode, killer, target);
                     foreach (var seer in Main.AllPlayerControls)
                     {
-                        if (!seer.IsModded() && (seer.PlayerId == killer.PlayerId || seer.IsPlayerCovenTeam() || !seer.IsAlive()))
+                        if (!seer.IsModded() && (seer.PlayerId == killer.PlayerId || IsAlly(killer, seer) || !seer.IsAlive()))
                             NotifyRoles(SpecifySeer: seer, SpecifyTarget: target);
                     }
 
@@ -230,14 +230,13 @@ internal class PotionMaster : CovenManager
     }
     public static bool CovenKnowRoleTarget(PlayerControl coven, PlayerControl target)
     {
-        if (coven == null || !coven.IsPlayerCovenTeam()) return false;
+        if (coven == null) return false;
         if (!CovenCanSeeReveals.GetBool()) return false;
-        bool result = false;
         foreach (var pm in RevealList.Keys)
         {
-            if (RevealList[pm].Contains(target.PlayerId)) result = true;
+            if (RevealList[pm].Contains(target.PlayerId) && IsAlly(GetPlayerById(pm), coven)) return true;
         }
-        return result;
+        return false;
     }
     public override bool CheckMurderOnOthersTarget(PlayerControl killer, PlayerControl target)
     {
@@ -274,7 +273,7 @@ internal class PotionMaster : CovenManager
     public override string GetMarkOthers(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         if (_Player == null) return string.Empty;
-        if (IsBarriered(_Player.PlayerId, target.PlayerId) && ((seer.IsPlayerCovenTeam() && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
+        if (IsBarriered(_Player.PlayerId, target.PlayerId) && ((IsAlly(_Player, seer) && seer.PlayerId != _Player.PlayerId) || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.PotionMaster), "✚");
         }

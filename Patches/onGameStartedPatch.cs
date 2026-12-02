@@ -43,6 +43,7 @@ internal class ChangeRoleSettings
             }
 
             Main.PlayerStates = [];
+            IndependentCoven.Reset();
             CovenManager.necroHolder = byte.MaxValue;
             CovenManager.necroVotes.Clear();
             RoleAssign.RoleResult = [];

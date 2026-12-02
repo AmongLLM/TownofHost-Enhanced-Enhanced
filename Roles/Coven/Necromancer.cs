@@ -81,7 +81,7 @@ internal class Necromancer : CovenManager
     public override bool OnCheckMurderAsTarget(PlayerControl killer, PlayerControl target)
     {
         if (IsRevenge) return true;
-        if (killer.IsPlayerCovenTeam()) return true;
+        if (IsAlly(target, killer)) return true;
         if (!HasNecronomicon(target)) return true;
         if ((killer.Is(CustomRoles.Retributionist) || killer.Is(CustomRoles.Nemesis)) && !killer.IsAlive()) return true;
 
@@ -104,6 +104,11 @@ internal class Necromancer : CovenManager
     {
         if (killer == null || target == null || !killer.IsAlive()) return false;
 
+        if (!IsRevenge && IndependentCoven.Enabled && IsAlly(killer, target))
+        {
+            killer.Notify(GetString("CovenDontKillOtherCoven"));
+            return false;
+        }
         if (!IsRevenge) return true;
         else if (target == Killer)
         {

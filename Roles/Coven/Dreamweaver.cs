@@ -98,11 +98,11 @@ internal class Dreamweaver : CovenManager
 
     public override string GetMark(PlayerControl seer, PlayerControl seen = null, bool isForMeeting = false)
     {
-        if (IsInsomnia(seen.PlayerId))
+        if (IndependentCoven.Enabled ? InsomniaList.TryGetValue(seer.PlayerId, out var insomnia) && insomnia.Contains(seen.PlayerId) : IsInsomnia(seen.PlayerId))
         {
             return ColorString(GetRoleColor(CustomRoles.Dreamweaver), "<u>☁</u>");
         }
-        if (IsDreamwoven(seen.PlayerId))
+        if (IndependentCoven.Enabled ? DreamwovenList.TryGetValue(seer.PlayerId, out var dreams) && dreams.Contains(seen.PlayerId) : IsDreamwoven(seen.PlayerId))
         {
             isForMeeting = true;
             return ColorString(new Color32(255, 255, 255, 255), "☁");
@@ -113,11 +113,13 @@ internal class Dreamweaver : CovenManager
     {
         if (!_Player) return string.Empty;
         if (seer.PlayerId == _Player.PlayerId) return string.Empty;
-        if (IsInsomnia(target.PlayerId) && (seer.IsPlayerCovenTeam() || target.PlayerId == seer.PlayerId || !seer.IsAlive()))
+        bool insomnia = IndependentCoven.Enabled ? InsomniaList.TryGetValue(_Player.PlayerId, out var insomniaTargets) && insomniaTargets.Contains(target.PlayerId) : IsInsomnia(target.PlayerId);
+        bool dreamwoven = IndependentCoven.Enabled ? DreamwovenList.TryGetValue(_Player.PlayerId, out var dreamTargets) && dreamTargets.Contains(target.PlayerId) : IsDreamwoven(target.PlayerId);
+        if (insomnia && (IsAlly(_Player, seer) || target.PlayerId == seer.PlayerId || !seer.IsAlive()))
         {
             return ColorString(GetRoleColor(CustomRoles.Dreamweaver), "<u>☁</u>");
         }
-        if (IsDreamwoven(target.PlayerId) && (seer.IsPlayerCovenTeam() || target.PlayerId == seer.PlayerId || !seer.IsAlive()))
+        if (dreamwoven && (IsAlly(_Player, seer) || target.PlayerId == seer.PlayerId || !seer.IsAlive()))
         {
             isForMeeting = true;
             return ColorString(new Color32(255, 255, 255, 255), "☁");
@@ -130,7 +132,7 @@ internal class Dreamweaver : CovenManager
     }
     private void SetDreamwoven(PlayerControl killer, PlayerControl target)
     {
-        if ((target.GetCustomRole().IsNeutral() && !NeutralsCanBeDreamwoven.GetBool()) || (target.GetCustomRole().IsImpostor() && !ImpostorsCanBeDreamwoven.GetBool()) || target.IsPlayerCovenTeam())
+        if ((target.GetCustomRole().IsNeutral() && !NeutralsCanBeDreamwoven.GetBool()) || (target.GetCustomRole().IsImpostor() && !ImpostorsCanBeDreamwoven.GetBool()) || IsAlly(killer, target))
         {
             killer.Notify(GetString("Dreamweaver.CantDreamweave"));
             return;
@@ -182,7 +184,7 @@ internal class Dreamweaver : CovenManager
         {
             if (HasNecronomicon(killer))
             {
-                if (target.IsPlayerCovenTeam())
+                if (IsAlly(killer, target))
                 {
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
