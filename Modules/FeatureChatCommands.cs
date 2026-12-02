@@ -107,6 +107,16 @@ internal static class FeatureChatCommands
 
         switch (command)
         {
+            case "/ds":
+            case "/draftstart":
+                if (!host || !sender.AmOwner) { Denied(); return true; }
+                RoleDraft.Start(sender);
+                return true;
+            case "/draft":
+            case "/dd":
+            case "/draftdescription":
+                RoleDraft.HandlePick(sender, args, describe: command != "/draft");
+                return true;
             case "/seed":
                 if (!host || !sender.AmOwner) { Denied(); return true; }
                 if (args.Length == 1)

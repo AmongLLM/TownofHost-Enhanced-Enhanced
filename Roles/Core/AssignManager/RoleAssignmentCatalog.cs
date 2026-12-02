@@ -1,4 +1,3 @@
-using AmongUs.GameOptions;
 using System;
 using TOHE.Roles.Double;
 using TOHE.Roles.Impostor;
@@ -20,7 +19,11 @@ internal static class RoleAssignmentCatalog
         _ => AssignmentTeam.Crewmate
     };
 
-    internal static RoleAssignmentRequest Capture(int seed, PlayerControl[] players, bool useVariableImpostors)
+    internal static PlayerControl[] GetPlayers() => Main.AllPlayerControls
+        .Where(pc => pc != null && pc.Data != null && !pc.Data.Disconnected)
+        .OrderBy(pc => pc.PlayerId).ToArray();
+
+    internal static RoleAssignmentRequest Capture(int seed, PlayerControl[] players, bool useVariableImpostors, int impostorCount)
     {
         if (BanManager.CheckEACList(PlayerControl.LocalPlayer.FriendCode, PlayerControl.LocalPlayer.GetClient().GetHashedPuid()))
             Main.EnableGM.Value = true;
@@ -67,7 +70,7 @@ internal static class RoleAssignmentCatalog
         {
             [AssignmentTeam.Impostor] = useVariableImpostors
                 ? Count(Options.ImpRolesMinPlayer, Options.ImpRolesMaxPlayer, new AssignmentRandom(seed, AssignmentStreams.ImpostorCounts))
-                : Main.RealOptionsData.GetInt(Int32OptionNames.NumImpostors),
+                : impostorCount,
             [AssignmentTeam.NonKillingNeutral] = Count(Options.NonNeutralKillingRolesMinPlayer, Options.NonNeutralKillingRolesMaxPlayer, neutralRandom),
             [AssignmentTeam.NeutralKilling] = Count(Options.NeutralKillingRolesMinPlayer, Options.NeutralKillingRolesMaxPlayer, neutralRandom),
             [AssignmentTeam.NeutralApocalypse] = Count(Options.NeutralApocalypseRolesMinPlayer, Options.NeutralApocalypseRolesMaxPlayer, neutralRandom)

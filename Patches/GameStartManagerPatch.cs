@@ -5,6 +5,7 @@ using System;
 using TMPro;
 using TOHE.Modules;
 using TOHE.Patches;
+using TOHE.Roles.Core.AssignManager;
 using UnityEngine;
 using static TOHE.Translator;
 using Object = UnityEngine.Object;
@@ -39,6 +40,7 @@ public class GameStartManagerPatch
         public static void Postfix(GameStartManager __instance)
         {
             GameStartManagerUpdatePatch.CancelPendingAutoStart();
+            RoleDraft.Reset();
             Main.DoBlockNameChange = false;
             __instance.GameRoomNameCode.text = GameCode.IntToGameName(AmongUsClient.Instance.GameId);
             // Reset lobby start and official expiry times.

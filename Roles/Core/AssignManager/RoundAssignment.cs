@@ -29,10 +29,12 @@ public static class RoundAssignment
         PlayerIds = [];
     }
 
-    internal static int Begin(IEnumerable<byte> playerIds)
+    internal static int CreateSeed() => RandomNumberGenerator.GetInt32(int.MaxValue);
+
+    internal static int Begin(IEnumerable<byte> playerIds, int? draftSeed = null)
     {
         if (!AmongUsClient.Instance.AmHost) throw new InvalidOperationException("Only the host may assign roles.");
-        CurrentSeed = NextSeed ?? RandomNumberGenerator.GetInt32(int.MaxValue);
+        CurrentSeed = NextSeed ?? draftSeed ?? CreateSeed();
         NextSeed = null; // /seed is a one-round override.
         PlayerIds = playerIds.OrderBy(id => id).ToArray();
         RoleInput = null;

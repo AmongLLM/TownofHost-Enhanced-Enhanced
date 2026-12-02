@@ -16,6 +16,7 @@ internal static class HostOnlyChatCommand
     [
         "/shoot", "/guess", "/bet", "/st", "/gs", "/bt", "/猜", "/赌", "/賭",
         "/compare", "/cmp", "/比较", "/比較",
+        "/ds", "/draftstart", "/draft", "/dd", "/draftdescription",
         "/sp", "/jj", "/tl", "/trial", "/murder", "/审判", "/判", "/审", "/審判", "/審",
         "/sw", "/swap", "/换票", "/换", "/換票", "/換"
     ];

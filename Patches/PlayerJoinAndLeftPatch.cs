@@ -394,6 +394,11 @@ class OnPlayerLeftPatch
 
         if (!AmongUsClient.Instance.AmHost) return;
 
+        RoleDraft.PlayerLeft(data.Character);
+
+        // The lobby can reuse this player ID after the disconnect.
+        RoleAssign.SetRoles.Remove(data.Character.PlayerId);
+
         if (Main.AssignRolesIsStarted)
         {
             Logger.Warn($"Assign roles not ended, try remove player {data.Character.PlayerId} from role assign", "OnPlayerLeft");
@@ -628,10 +633,12 @@ class InnerNetClientSpawnPatch
         else
         {
             Logger.Msg($"Spawn player data: ID {ownerId}: {client.PlayerName}", "InnerNetClientSpawn");
+            RoleDraft.PlayerJoined(client.Character);
             _ = Schedule(() =>
             {
                 if (Main.OverrideWelcomeMsg != "") Utils.SendMessage(Main.OverrideWelcomeMsg, client.Character.PlayerId);
                 else TemplateManager.SendTemplate("welcome", client.Character.PlayerId, true);
+                RoleDraft.PlayerJoined(client.Character, canReceiveChat: true);
                 if (GameStates.IsLobby && PlayerIdentifiers.Shows(false, false))
                 {
                     PlayerIdentifiers.RefreshLobby(target: client.Character);
