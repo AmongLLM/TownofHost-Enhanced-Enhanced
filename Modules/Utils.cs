@@ -1516,6 +1516,7 @@ public static class Utils
             + $"\n  ○ /death {GetString("Command.death")}"
             + "\n\n" + GetString("CommandHostList")
             + $"\n  ○ /s {GetString("Command.say")}"
+            + $"\n  ○ /ds {GetString("Command.draftstart")}"
             + $"\n  ○ /rn {GetString("Command.rename")}"
             + $"\n  ○ /poll {GetString("Command.Poll")}"
             + $"\n  ○ /xf {GetString("Command.solvecover")}"

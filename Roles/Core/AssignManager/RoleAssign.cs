@@ -1,3 +1,5 @@
+using AmongUs.GameOptions;
+
 namespace TOHE.Roles.Core.AssignManager;
 
 // Compatibility facade for chat presets and the vanilla/desync role bridge.
@@ -9,9 +11,9 @@ public static class RoleAssign
 
     public static void StartSelect()
     {
-        var players = Main.AllPlayerControls.Where(pc => pc != null && pc.Data != null && !pc.Data.Disconnected)
-            .OrderBy(pc => pc.PlayerId).ToArray();
-        int seed = RoundAssignment.Begin(players.Select(pc => pc.PlayerId));
+        var players = RoleAssignmentCatalog.GetPlayers();
+        bool standard = Options.CurrentGameMode == CustomGameMode.Standard;
+        int seed = RoundAssignment.Begin(players.Select(pc => pc.PlayerId), standard ? RoleDraft.RoundSeed : null);
         if (Options.CurrentGameMode == CustomGameMode.FFA)
             RoleResult = players.ToDictionary(pc => pc.PlayerId, _ => CustomRoles.Killer);
         else if (Options.CurrentGameMode == CustomGameMode.CandR)
@@ -22,23 +24,44 @@ public static class RoleAssign
                     ? CustomRoles.GM : CustomRoles.Runner);
         else
         {
-            bool useVariableImpostors = Options.CurrentGameMode == CustomGameMode.Standard && Options.UseVariableImp.GetBool();
-            var request = RoleAssignmentCatalog.Capture(seed, players, useVariableImpostors);
-            var roles = RoleAssignmentEngine.Assign(request);
-            if (useVariableImpostors && request.Quotas[AssignmentTeam.Impostor] == 0 && !Options.NoGameEnd.GetBool()
-                && request.Players.Any(player => !player.Preset.HasValue) && WouldEndWithoutImpostors(roles.Values))
+            bool useVariableImpostors = standard && Options.UseVariableImp.GetBool();
+            var request = RoleAssignmentCatalog.Capture(seed, players, useVariableImpostors,
+                Main.RealOptionsData.GetInt(Int32OptionNames.NumImpostors));
+            Dictionary<byte, CustomRoles> roles = null;
+            if (standard && RoleDraft.Consume(request, players) is { } draftedRequest)
             {
-                request.Quotas[AssignmentTeam.Impostor] = 1;
-                roles = RoleAssignmentEngine.Assign(request);
+                var draftedRoles = AssignWithImpostorFallback(draftedRequest, useVariableImpostors);
+                if (NeedsImpostor(draftedRequest, useVariableImpostors, draftedRoles.Values))
+                    RoleDraft.NotifyInvalidated();
+                else
+                {
+                    request = draftedRequest;
+                    roles = draftedRoles;
+                }
             }
             RoundAssignment.RoleInput = request;
-            RoleResult = roles;
+            RoleResult = roles ?? AssignWithImpostorFallback(request, useVariableImpostors);
         }
         // Consume presets only after a complete, successful allocation.
         SetRoles.Clear();
         foreach (var (id, role) in RoleResult)
             Logger.Info($"PlayerId={id} => {role}", "RoleAssign");
     }
+
+    internal static Dictionary<byte, CustomRoles> AssignWithImpostorFallback(RoleAssignmentRequest request, bool useVariableImpostors)
+    {
+        var roles = RoleAssignmentEngine.Assign(request);
+        if (request.Players.Any(player => !player.Preset.HasValue) && NeedsImpostor(request, useVariableImpostors, roles.Values))
+        {
+            request.Quotas[AssignmentTeam.Impostor] = 1;
+            roles = RoleAssignmentEngine.Assign(request);
+        }
+        return roles;
+    }
+
+    private static bool NeedsImpostor(RoleAssignmentRequest request, bool useVariableImpostors, ICollection<CustomRoles> roles)
+        => useVariableImpostors && request.Quotas[AssignmentTeam.Impostor] == 0 && !Options.NoGameEnd.GetBool()
+            && WouldEndWithoutImpostors(roles);
 
     private static bool WouldEndWithoutImpostors(ICollection<CustomRoles> roles)
     {

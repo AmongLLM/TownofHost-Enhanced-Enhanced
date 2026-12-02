@@ -103,7 +103,7 @@ internal class ChatCommands
             ChatManager.SendMessage(PlayerControl.LocalPlayer, text);
         }
         //if (text.Length >= 3) if (text[..2] == "/r" && text[..3] != "/rn" && text[..3] != "/rs") args[0] = "/r";
-        if (text.Length >= 4) if (text[..3] == "/up") args[0] = "/up";
+        if (text.StartsWith("/up", StringComparison.Ordinal)) args[0] = "/up";
 
         if (GuessManager.GuesserMsg(PlayerControl.LocalPlayer, text)) goto Canceled;
         if (PlayerControl.LocalPlayer.GetRoleClass() is Judge jd && jd.TrialMsg(PlayerControl.LocalPlayer, text)) goto Canceled;
@@ -396,23 +396,7 @@ internal class ChatCommands
                 case "/指定":
                 case "/成为":
                     canceled = true;
-                    subArgs = text.Remove(0, 3);
-                    if (!PlayerControl.LocalPlayer.FriendCode.GetDevUser().IsUp)
-                    {
-                        Utils.SendMessage($"{GetString("InvalidPermissionCMD")}", PlayerControl.LocalPlayer.PlayerId);
-                        break;
-                    }
-                    if (!Options.EnableUpMode.GetBool())
-                    {
-                        Utils.SendMessage(string.Format(GetString("Message.YTPlanDisabled"), GetString("EnableYTPlan")), PlayerControl.LocalPlayer.PlayerId);
-                        break;
-                    }
-                    if (!GameStates.IsLobby)
-                    {
-                        Utils.SendMessage(GetString("Message.OnlyCanUseInLobby"), PlayerControl.LocalPlayer.PlayerId);
-                        break;
-                    }
-                    SendRolesInfo(subArgs, PlayerControl.LocalPlayer.PlayerId, isUp: true);
+                    SelectLobbyRole(text[3..], PlayerControl.LocalPlayer.PlayerId);
                     break;
 
                 //case "/setbasic":
@@ -629,7 +613,7 @@ internal class ChatCommands
                     canceled = true;
                     subArgs = text.Length == 3 ? string.Empty : text.Remove(0, 3);
                     string Devbox = PlayerControl.LocalPlayer.FriendCode.GetDevUser().DeBug ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
-                    string UpBox = PlayerControl.LocalPlayer.FriendCode.GetDevUser().IsUp ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
+                    string UpBox = Options.EnableUpMode.GetBool() ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
                     string ColorBox = PlayerControl.LocalPlayer.FriendCode.GetDevUser().ColorCmd ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
 
                     if (string.IsNullOrEmpty(subArgs))
@@ -1658,6 +1642,21 @@ internal class ChatCommands
         };
     }
 
+    private static void SelectLobbyRole(string role, byte playerId)
+    {
+        if (!Options.EnableUpMode.GetBool())
+        {
+            Utils.SendMessage(string.Format(GetString("Message.YTPlanDisabled"), GetString("EnableYTPlan")), playerId);
+            return;
+        }
+        if (!GameStates.IsLobby)
+        {
+            Utils.SendMessage(GetString("Message.OnlyCanUseInLobby"), playerId);
+            return;
+        }
+        SendRolesInfo(role, playerId, isUp: true);
+    }
+
     public static void SendRolesInfo(string role, byte playerId, bool isDev = false, bool isUp = false)
     {
         if (Options.CurrentGameMode == CustomGameMode.FFA)
@@ -1848,7 +1847,7 @@ internal class ChatCommands
             return;
         }
 
-        switch (args[0])
+        switch (text.StartsWith("/up", StringComparison.Ordinal) ? "/up" : args[0])
         {
             case "/r":
             case "/role":
@@ -2030,17 +2029,9 @@ internal class ChatCommands
             case "/up":
             case "/指定":
             case "/成为":
-                _ = text.Remove(0, 3);
-                if (!Options.EnableUpMode.GetBool())
-                {
-                    Utils.SendMessage(string.Format(GetString("Message.YTPlanDisabled"), GetString("EnableYTPlan")), player.PlayerId);
-                    break;
-                }
-                else
-                {
-                    Utils.SendMessage(GetString("Message.OnlyCanBeUsedByHost"), player.PlayerId);
-                    break;
-                }
+                canceled = true;
+                SelectLobbyRole(text[3..], player.PlayerId);
+                break;
 
             case "/win":
             case "/winner":
@@ -2546,7 +2537,7 @@ internal class ChatCommands
             case "/权限":
 
                 string Devbox = player.FriendCode.GetDevUser().DeBug ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
-                string UpBox = player.FriendCode.GetDevUser().IsUp ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
+                string UpBox = Options.EnableUpMode.GetBool() ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
                 string ColorBox = player.FriendCode.GetDevUser().ColorCmd ? "<#10e341><b>✓</b></color>" : "<#e31010><b>〤</b></color>";
 
                 subArgs = text.Length == 3 ? string.Empty : text.Remove(0, 3);

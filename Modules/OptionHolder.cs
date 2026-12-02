@@ -4,6 +4,7 @@ using TOHE.Modules;
 using TOHE.Roles.AddOns;
 using TOHE.Roles.AddOns.Impostor;
 using TOHE.Roles.Core;
+using TOHE.Roles.Core.AssignManager;
 using UnityEngine;
 
 namespace TOHE;
@@ -1289,6 +1290,7 @@ public static class Options
         // C&R
         CopsAndRobbersManager.SetupCustomOption();
         SpeedrunManager.SetupCustomOption();
+        RoleDraft.SetupOptions();
 
         // Hide & Seek
         TextOptionItem.Create(10000055, "MenuTitle.Hide&Seek", TabGroup.ModSettings)
