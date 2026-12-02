@@ -60,9 +60,24 @@ internal class Conjurer : CovenManager
     public override bool CanUseKillButton(PlayerControl pc) => HasNecronomicon(pc);
     public override void ApplyGameOptions(IGameOptions opt, byte playerId)
     {
+        base.ApplyGameOptions(opt, playerId);
         AURoleOptions.ShapeshifterCooldown = ConjureCooldown.GetFloat();
     }
     public override void SetKillCooldown(byte id) => Main.AllPlayerKillCooldown[id] = KillCooldown.GetFloat();
+    private static void ClearMissingNecroBomb(byte playerId)
+    {
+        if (!state.TryGetValue(playerId, out var conjState) || conjState != ConjState.NecroBomb) return;
+
+        var holder = NecroBombHolder.GetPlayer();
+        if (holder != null && holder.Data != null && !holder.Data.Disconnected && !holder.IsDisconnected()) return;
+
+        NecroBombHolder = byte.MaxValue;
+        state[playerId] = ConjState.NecroMark;
+    }
+    public override void OnFixedUpdate(PlayerControl player, bool lowLoad, long nowTime)
+    {
+        if (!lowLoad) ClearMissingNecroBomb(player.PlayerId);
+    }
     public override bool OnCheckMurderAsKiller(PlayerControl killer, PlayerControl target)
     {
         if (!CanUseKillButton(killer)) return false;
@@ -79,6 +94,7 @@ internal class Conjurer : CovenManager
         var shapeshifterId = shapeshifter.PlayerId;
         if (target != null && shapeshifterId == target.PlayerId) return false;
 
+        ClearMissingNecroBomb(shapeshifterId);
         if (state[shapeshifterId] != ConjState.NecroBomb && state[shapeshifterId] != ConjState.NormalBomb)
             state[shapeshifterId] = HasNecronomicon(shapeshifterId) ? ConjState.NecroMark : ConjState.NormalMark;
 

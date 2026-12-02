@@ -341,10 +341,6 @@ internal class HexMaster : CovenManager
                     hexedIdList.Add(pc.PlayerId);
                 }
             }
-            else
-            {
-                if (pc.GetDeathReason() is not PlayerState.DeathReason.Suicide) Main.AfterMeetingDeathPlayers.Remove(pc.PlayerId);
-            }
         }
         CheckForEndVotingPatch.TryAddAfterMeetingDeathPlayers(PlayerState.DeathReason.Hex, [.. hexedIdList]);
         RemoveHexedPlayer();

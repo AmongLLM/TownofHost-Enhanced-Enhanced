@@ -145,8 +145,12 @@ internal class PotionMaster : CovenManager
                     RevealList[killer.PlayerId].Add(target.PlayerId);
                     Logger.Info($"{killer.GetNameWithRole()}: Divined divination destination -> {target.GetNameWithRole()} || remaining {RevealLimit[killer.PlayerId]} times", "PotionMaster");
 
-                    NotifyRoles(SpecifySeer: killer);
                     SendRPC(PotionMode, killer, target);
+                    foreach (var seer in Main.AllPlayerControls)
+                    {
+                        if (!seer.IsModded() && (seer.PlayerId == killer.PlayerId || (CovenCanSeeReveals.GetBool() && seer.IsPlayerCovenTeam())))
+                            NotifyRoles(SpecifySeer: seer, SpecifyTarget: target);
+                    }
 
                     killer.ResetKillCooldown();
                     killer.SetKillCooldown();
@@ -164,6 +168,11 @@ internal class PotionMaster : CovenManager
                     Logger.Info($"{killer.GetNameWithRole()}: Barrier destination -> {target.GetNameWithRole()} || remaining {BarrierLimit[killer.PlayerId]} times", "PotionMaster");
 
                     SendRPC(PotionMode, killer, target);
+                    foreach (var seer in Main.AllPlayerControls)
+                    {
+                        if (!seer.IsModded() && (seer.PlayerId == killer.PlayerId || seer.IsPlayerCovenTeam() || !seer.IsAlive()))
+                            NotifyRoles(SpecifySeer: seer, SpecifyTarget: target);
+                    }
 
                     killer.ResetKillCooldown();
                     killer.SetKillCooldown();
