@@ -63,9 +63,9 @@ public class Main : BasePlugin
     public static ConfigEntry<string> DebugKeyInput { get; private set; }
 
     public const string PluginGuid = "top.niko233.townofhostenhancedenhanced";
-    public const string PluginVersion = "2026.1202.211.0";
-    public const string PluginDisplayVersion = "2.1.1-20261202";
-    public static readonly string[] SupportedVersionAU = ["2026.9.29", "2026.11.3"];
+    public const string PluginVersion = "2026.1203.211.0";
+    public const string PluginDisplayVersion = "2.1.1-20261203";
+    public static readonly string[] SupportedVersionAU = ["2026.9.29", "2026.11.3", "2026.12.1"];
 
     /******************* Change one of the three variables to true before making a release. *******************/
     public static readonly bool devRelease = true; // Latest: V2.1.0 Alpha 16 Hotfix 1
@@ -646,6 +646,7 @@ public class Main : BasePlugin
         ClassInjector.RegisterTypeInIl2Cpp<VitalsPagingBehaviour>();
         CustomRpcTransport.Register();
 
+        Patches.ServerUpdatePatch.ConfigureLocalVersions();
         Harmony.PatchAll();
         CustomMapCompatibility.Initialize(Harmony);
 

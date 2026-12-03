@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
-    <LocalAmongUsPath Condition="'$(LocalAmongUsPath)' == ''">D:\Game\20260929</LocalAmongUsPath>
+    <LocalAmongUsPath Condition="'$(LocalAmongUsPath)' == ''">D:\Game\20261202</LocalAmongUsPath>
     <GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
     <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
     <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
@@ -78,7 +78,7 @@
     <WriteLinesToFile File="$(_GitIsDirtyFile)" Lines="$(GitIsDirty)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
   <Target Name="ValidateLocalGame" BeforeTargets="ResolveReferences" Condition="'$(LocalAmongUsPath)' != '' and '$(TOHEAndroidBuild)' != 'true'">
-    <Error Condition="!Exists('$(LocalAmongUsPath)/BepInEx/interop/Assembly-CSharp.dll')" Text="LocalAmongUsPath must point to an Among Us 2026.9.29 (19.0) installation with generated BepInEx interop assemblies." />
+    <Error Condition="!Exists('$(LocalAmongUsPath)/BepInEx/interop/Assembly-CSharp.dll')" Text="LocalAmongUsPath must point to a supported Among Us installation with generated BepInEx interop assemblies." />
     <Error Condition="!Exists('$(LocalAmongUsPath)/BepInEx/core/BepInEx.Unity.IL2CPP.dll')" Text="BepInEx IL2CPP is missing from LocalAmongUsPath." />
   </Target>
   <Target Name="CopyPlugin" AfterTargets="Build" Condition="'$(AmongUs)' != ''">

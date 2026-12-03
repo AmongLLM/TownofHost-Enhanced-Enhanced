@@ -933,9 +933,11 @@ class BeginImpostorPatch
             yourTeam.Add(PlayerControl.LocalPlayer);
             foreach (var pc in Main.AllPlayerControls.Where(x => !x.AmOwner)) yourTeam.Add(pc);
             __instance.BeginCrewmate(yourTeam);
+#if !ANDROID
             __instance.overlayHandle.color = IndependentCoven.GroupOf(PlayerControl.LocalPlayer).HasValue
                 ? new Color32(127, 140, 141, byte.MaxValue)
                 : new Color32(172, 66, 242, byte.MaxValue);
+#endif
             return false;
         }
 

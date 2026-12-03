@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$LocalAmongUsPath,
     [string]$OutputDirectory,
-    [string]$CacheDirectory
+    [string]$CacheDirectory,
+    [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,7 +21,8 @@ $supportedGameVersions = @([regex]::Matches($supportedVersionList, '"([0-9]+\.[0
 if ($supportedGameVersions.Count -eq 0) { throw 'Missing supported game versions in main.cs.' }
 if ($version -notmatch '^[A-Za-z0-9][A-Za-z0-9.+-]*$') { throw 'Invalid release version in main.cs.' }
 $dependencies = Get-Content -LiteralPath (Join-Path $packaging 'dependencies.json') -Raw | ConvertFrom-Json
-if (!$OutputDirectory) { $OutputDirectory = Join-Path $repoRoot "artifacts/releases/v$version" }
+$suffix = if ($Configuration -eq 'Debug') { '-Debug' } else { '' }
+if (!$OutputDirectory) { $OutputDirectory = Join-Path $repoRoot "artifacts/releases/v${version}${suffix}" }
 if (!$CacheDirectory) { $CacheDirectory = Join-Path $repoRoot 'artifacts/release-cache' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 $CacheDirectory = [IO.Path]::GetFullPath($CacheDirectory)
@@ -67,84 +69,84 @@ function Get-Dependency([string]$Name) {
 }
 
 Push-Location $repoRoot
+$work = $null
 try {
     $dirty = @(git status --porcelain=v1 --untracked-files=normal)
-    if ($LASTEXITCODE -ne 0 -or $dirty.Count -ne 0) { throw 'Commit each completed stage before preparing a release.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot determine source status.' }
+    if ($Configuration -eq 'Release' -and $dirty.Count -ne 0) { throw 'Commit each completed stage before preparing a release.' }
     $commit = (git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve source commit.' }
     New-Item -ItemType Directory -Path $CacheDirectory -Force | Out-Null
-    # Package the pinned official BepInEx distributions, downloaded and verified by Get-Dependency.
-    $runtimeArchives = @{ x64 = Get-Dependency 'bepinex-x64'; x86 = Get-Dependency 'bepinex-x86' }
+    $runtimeArchive = Get-Dependency 'bepinex-x64'
     $regionDll = Get-Dependency 'region-installer'
     $gcFixDll = Get-Dependency 'il2cpp-interop-gc-fix'
     $work = Join-Path $repoRoot ('artifacts/release-staging/' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $work | Out-Null
     $build = Join-Path $work 'build'
-    & dotnet build (Join-Path $repoRoot 'TOHE.csproj') -c Release "-p:LocalAmongUsPath=$gameRoot" -p:PlatformTarget=AnyCPU -o $build --no-incremental
-    if ($LASTEXITCODE -ne 0) { throw 'Release build failed.' }
+    & dotnet build (Join-Path $repoRoot 'TOHE.csproj') -c $Configuration "-p:LocalAmongUsPath=$gameRoot" -p:PlatformTarget=AnyCPU -o $build --no-incremental
+    if ($LASTEXITCODE -ne 0) { throw "$Configuration build failed." }
     $dll = Join-Path $build 'TOHE.dll'
     $pluginPe = Get-PeInfo $dll
     if (!$pluginPe.managed -or !$pluginPe.ilOnly -or $pluginPe.requires32Bit) { throw 'TOHE.dll must be AnyCPU IL.' }
     if ([Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString() -ne $assemblyVersion) { throw 'Plugin assembly version mismatch.' }
     $dllHash = (Get-FileHash -LiteralPath $dll).Hash
     $gcFixPe = Get-PeInfo $gcFixDll
-    if (!$gcFixPe.managed -or !$gcFixPe.ilOnly -or $gcFixPe.requires32Bit) { throw 'Il2CppInteropGcFix.dll must be AnyCPU IL for both release architectures.' }
+    if (!$gcFixPe.managed -or !$gcFixPe.ilOnly -or $gcFixPe.requires32Bit) { throw 'Il2CppInteropGcFix.dll must be AnyCPU IL.' }
     $gcFixHash = (Get-FileHash -LiteralPath $gcFixDll).Hash
-    $packages = @()
     New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
     Copy-Item -LiteralPath $dll -Destination (Join-Path $OutputDirectory 'TOHE.dll')
-    Copy-Item -LiteralPath (Join-Path $packaging 'LICENSE.Overloaded.txt') -Destination (Join-Path $OutputDirectory 'LICENSE.Overloaded.txt')
-    foreach ($arch in @('x64', 'x86')) {
-        $stage = Join-Path $work $arch
-        [IO.Compression.ZipFile]::ExtractToDirectory($runtimeArchives[$arch], $stage)
-        $machine = if ($arch -eq 'x64') { 'Amd64' } else { 'I386' }
-        $nativeFiles = @('winhttp.dll', 'dotnet/coreclr.dll', 'dotnet/clrjit.dll')
-        foreach ($file in $nativeFiles) {
-            if ((Get-PeInfo (Join-Path $stage $file)).machine -ne $machine) { throw "Wrong $arch native architecture: $file" }
+    $stage = Join-Path $work 'package'
+    [IO.Compression.ZipFile]::ExtractToDirectory($runtimeArchive, $stage)
+    $nativeFiles = @('winhttp.dll', 'dotnet/coreclr.dll', 'dotnet/clrjit.dll')
+    foreach ($file in $nativeFiles) {
+        if ((Get-PeInfo (Join-Path $stage $file)).machine -ne 'Amd64') { throw "Wrong native architecture: $file" }
+    }
+    foreach ($file in @('BepInEx.Core.dll', 'BepInEx.Unity.Common.dll', 'BepInEx.Unity.IL2CPP.dll', 'Il2CppInterop.Common.dll', 'Il2CppInterop.Runtime.dll', 'MonoMod.Utils.dll', 'Mono.Cecil.dll', '0Harmony.dll')) {
+        if ((Get-FileHash -LiteralPath (Join-Path $stage "BepInEx/core/$file")).Hash -ne
+            (Get-FileHash -LiteralPath (Join-Path $gameRoot "BepInEx/core/$file")).Hash) {
+            throw "Build references do not match the pinned release runtime: $file"
         }
-        foreach ($file in @('BepInEx.Core.dll', 'BepInEx.Unity.Common.dll', 'BepInEx.Unity.IL2CPP.dll', 'Il2CppInterop.Common.dll', 'Il2CppInterop.Runtime.dll', 'MonoMod.Utils.dll', 'Mono.Cecil.dll', '0Harmony.dll')) {
-            if ((Get-FileHash -LiteralPath (Join-Path $stage "BepInEx/core/$file")).Hash -ne
-                (Get-FileHash -LiteralPath (Join-Path $gameRoot "BepInEx/core/$file")).Hash) {
-                throw "Build references do not match the pinned release runtime: $file ($arch)"
-            }
+    }
+    $plugins = Join-Path $stage 'BepInEx/plugins'
+    $patchers = Join-Path $stage 'BepInEx/patchers'
+    $config = Join-Path $stage 'BepInEx/config'
+    New-Item -ItemType Directory -Path $plugins, $patchers, $config -Force | Out-Null
+    Copy-Item -LiteralPath $dll, $regionDll -Destination $plugins
+    if ($Configuration -eq 'Debug') {
+        $pdb = Join-Path $build 'TOHE.pdb'
+        Copy-Item -LiteralPath $pdb -Destination $OutputDirectory
+    }
+    Copy-Item -LiteralPath $gcFixDll -Destination $patchers
+    Copy-Item -LiteralPath (Join-Path $packaging 'BepInEx.cfg'), (Join-Path $packaging 'at.duikbo.regioninstall.cfg') -Destination $config
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $stage 'LICENSE.TOHEE.txt')
+    Copy-Item -LiteralPath (Join-Path $packaging 'LICENSE.Il2CppInteropGcFix.txt') -Destination (Join-Path $stage 'LICENSE.Il2CppInteropGcFix.txt')
+    [IO.File]::WriteAllText((Join-Path $stage 'steam_appid.txt'), "945360`n")
+    $install = (Get-Content -LiteralPath (Join-Path $packaging 'INSTALL.txt') -Raw).
+        Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion).
+        Replace('@CONFIGURATION@', $Configuration).Replace('@COMMIT@', $commit)
+    [IO.File]::WriteAllText((Join-Path $stage 'INSTALL-TOHEE.txt'), $install)
+    $zipPath = Join-Path $OutputDirectory "TOHEE.v${version}${suffix}.zip"
+    # ZipFile includes the upstream .doorstop_version; Compress-Archive omits hidden files.
+    [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $false)
+    $archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
+    try {
+        $names = @($archive.Entries | ForEach-Object FullName)
+        foreach ($required in @('.doorstop_version', 'doorstop_config.ini', 'winhttp.dll', 'dotnet/coreclr.dll', 'BepInEx/plugins/TOHE.dll', 'BepInEx/plugins/Mini.RegionInstall.dll', 'BepInEx/patchers/Il2CppInteropGcFix.dll', 'BepInEx/config/BepInEx.cfg', 'LICENSE.Il2CppInteropGcFix.txt')) {
+            if ($names -notcontains $required) { throw "Missing release file: $required" }
         }
-        $plugins = Join-Path $stage 'BepInEx/plugins'
-        $patchers = Join-Path $stage 'BepInEx/patchers'
-        $config = Join-Path $stage 'BepInEx/config'
-        New-Item -ItemType Directory -Path $plugins, $patchers, $config -Force | Out-Null
-        Copy-Item -LiteralPath $dll, $regionDll -Destination $plugins
-        Copy-Item -LiteralPath $gcFixDll -Destination $patchers
-        Copy-Item -LiteralPath (Join-Path $packaging 'BepInEx.cfg'), (Join-Path $packaging 'at.duikbo.regioninstall.cfg') -Destination $config
-        Copy-Item -LiteralPath (Join-Path $repoRoot 'LICENSE') -Destination (Join-Path $stage 'LICENSE.TOHEE.txt')
-        Copy-Item -LiteralPath (Join-Path $packaging 'LICENSE.Il2CppInteropGcFix.txt') -Destination (Join-Path $stage 'LICENSE.Il2CppInteropGcFix.txt')
-        Copy-Item -LiteralPath (Join-Path $packaging 'LICENSE.Overloaded.txt') -Destination (Join-Path $stage 'LICENSE.Overloaded.txt')
-        $platforms = if ($arch -eq 'x64') { 'Steam / Epic Games / Microsoft Store' } else { 'itch.io' }
-        $suffix = if ($arch -eq 'x64') { 'Steam-Epic-Games-Microsoft-Store_x64' } else { 'itch.io_x86' }
-        if ($arch -eq 'x64') { [IO.File]::WriteAllText((Join-Path $stage 'steam_appid.txt'), "945360`n") }
-        $install = (Get-Content -LiteralPath (Join-Path $packaging 'INSTALL.txt') -Raw).
-            Replace('@VERSION@', $version).Replace('@GAME_VERSION@', $gameVersion).
-            Replace('@ARCH@', $arch).Replace('@PLATFORMS@', $platforms).Replace('@COMMIT@', $commit)
-        [IO.File]::WriteAllText((Join-Path $stage 'INSTALL-TOHEE.txt'), $install)
-        $zipPath = Join-Path $OutputDirectory "TOHEE.v${version}_${suffix}.zip"
-        # ZipFile includes the upstream .doorstop_version; Compress-Archive omits hidden files.
-        [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zipPath, [IO.Compression.CompressionLevel]::Optimal, $false)
-        $archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
-        try {
-            $names = @($archive.Entries | ForEach-Object FullName)
-            foreach ($required in @('.doorstop_version', 'doorstop_config.ini', 'winhttp.dll', 'dotnet/coreclr.dll', 'BepInEx/plugins/TOHE.dll', 'BepInEx/plugins/Mini.RegionInstall.dll', 'BepInEx/patchers/Il2CppInteropGcFix.dll', 'BepInEx/config/BepInEx.cfg', 'LICENSE.Il2CppInteropGcFix.txt')) {
-                if ($names -notcontains $required) { throw "Missing release file: $required" }
-            }
-            if ($names -match '(^|/)(interop|TOHEE-DATA|TOHE-DATA|Among Us_Data|requests|responses|captures)/|\.log$|RuntimeProbe|GameAssembly\.dll|Assembly-CSharp\.dll|Among Us\.exe') {
-                throw 'Generated interop, game, private data or probe files found in release archive.'
-            }
-        } finally { $archive.Dispose() }
-        $packages += [ordered]@{ file = [IO.Path]::GetFileName($zipPath); platforms = $platforms; architecture = $arch; nativeMachine = $machine; pluginSHA256 = $dllHash; il2CppInteropGcFixSHA256 = $gcFixHash }
+        if ($names -match '(^|/)(interop|TOHEE-DATA|TOHE-DATA|Among Us_Data|requests|responses|captures)/|\.log$|RuntimeProbe|GameAssembly\.dll|Assembly-CSharp\.dll|Among Us\.exe') {
+            throw 'Generated interop, game, private data or probe files found in release archive.'
+        }
+    } finally { $archive.Dispose() }
+    $package = [ordered]@{
+        file = [IO.Path]::GetFileName($zipPath); architecture = 'x64'; nativeMachine = 'Amd64'
+        pluginSHA256 = $dllHash; il2CppInteropGcFixSHA256 = $gcFixHash
     }
     [ordered]@{
-        version = $version; assemblyVersion = $assemblyVersion; gameVersion = $gameVersion
-        sourceCommit = $commit; sourceDirty = $false; builtAtUtc = [DateTime]::UtcNow.ToString('o')
+        version = $version; assemblyVersion = $assemblyVersion; gameVersion = $gameVersion; configuration = $Configuration
+        sourceCommit = $commit; sourceDirty = ($dirty.Count -ne 0); builtAtUtc = [DateTime]::UtcNow.ToString('o')
         plugin = [ordered]@{ file = 'TOHE.dll'; sha256 = $dllHash; pe = $pluginPe }
-        runtimeVersion = $dependencies.bepinexVersion; dependencies = $dependencies; packages = $packages
+        runtimeVersion = $dependencies.bepinexVersion; dependencies = $dependencies; packages = @($package)
         bundledPatcher = [ordered]@{ file = 'Il2CppInteropGcFix.dll'; version = $dependencies.'il2cpp-interop-gc-fix'.version; sha256 = $gcFixHash; pe = $gcFixPe; source = $dependencies.'il2cpp-interop-gc-fix'.repository; license = $dependencies.'il2cpp-interop-gc-fix'.license }
         referenceInteropSHA256 = (Get-FileHash -LiteralPath (Join-Path $gameRoot 'BepInEx/interop/Assembly-CSharp.dll')).Hash
         inputGameVersion = $versionMarkers[0]
@@ -153,5 +155,14 @@ try {
         '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant(), $_.Name
     }
     [IO.File]::WriteAllLines((Join-Path $OutputDirectory 'SHA256SUMS.txt'), $checksums)
-    Write-Host "Release prepared: $OutputDirectory"
-} finally { Pop-Location }
+    Write-Host "$Configuration package prepared: $OutputDirectory"
+} finally {
+    if ($work -and (Test-Path -LiteralPath $work)) {
+        $stagingRoot = (Resolve-Path -LiteralPath (Join-Path $repoRoot 'artifacts/release-staging')).Path
+        $resolvedWork = (Resolve-Path -LiteralPath $work).Path
+        if ((Split-Path -Parent $resolvedWork) -eq $stagingRoot) {
+            Remove-Item -LiteralPath $resolvedWork -Recurse -Force
+        }
+    }
+    Pop-Location
+}

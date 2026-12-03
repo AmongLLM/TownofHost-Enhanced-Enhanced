@@ -1,8 +1,6 @@
-TOHEE @VERSION@ / Among Us @GAME_VERSION@
+TOHEE @VERSION@ (@CONFIGURATION@) / Among Us @GAME_VERSION@
 
-本包适用于：@PLATFORMS@（@ARCH@）。
-Steam、Epic Games、Microsoft Store 的 19.0 客户端均使用 x64 包；
-只有 itch.io 的 Windows 客户端使用 x86 包。
+适用于 Windows x64 客户端。
 
 关闭游戏，将本压缩包内的全部文件解压到 Among Us.exe 所在目录。
 已有其他模组时，建议使用单独的干净游戏副本，避免混用加载器和插件。
@@ -12,7 +10,7 @@ Steam、Epic Games、Microsoft Store 的 19.0 客户端均使用 x64 包；
 本包中的 steam_appid.txt 供 Steam 使用，其他商店无需操作此文件。
 
 Extract all files beside Among Us.exe with the game closed.
-Use x64 for Steam / Epic Games / Microsoft Store; x86 for itch.io only.
+This package supports Windows x64 clients.
 The first launch generates interop assemblies for your own game installation.
 When upgrading an older bundle, delete any existing BepInEx/plugins/RemoveGcMaxTimeSlice.Plugin.dll and copy BepInEx/patchers/Il2CppInteropGcFix.dll into the corresponding directory.
 Do not copy another store's generated interop directory.
