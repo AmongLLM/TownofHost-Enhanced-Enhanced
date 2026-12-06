@@ -23,9 +23,13 @@ internal static class PlayerIdentifiers
 
     public static string Prefix(byte id, string name) => Prefixes[id] + name;
 
-    public static bool ReplacesRoleName(PlayerControl seer) => Manages(seer.IsModded()) && seer.GetCustomRole() is
+    public static bool ReplacesRoleName(PlayerControl seer) => seer.GetCustomRole() switch
+    {
+        CustomRoles.Ritualist => Shows(seer.IsModded(), meeting: true),
         CustomRoles.Judge or CustomRoles.Inspector or CustomRoles.Swapper or CustomRoles.Councillor or
-        CustomRoles.Doomsayer or CustomRoles.NiceGuesser or CustomRoles.EvilGuesser;
+        CustomRoles.Doomsayer or CustomRoles.NiceGuesser or CustomRoles.EvilGuesser => Manages(seer.IsModded()),
+        _ => false
+    };
 
     public static void UpdateHideAndSeekName(PlayerControl player)
     {

@@ -199,6 +199,12 @@ public abstract class CovenManager : RoleBase // NO, THIS IS NOT A ROLE
     }
     internal static bool CanKill(PlayerControl pc) => HasNecronomicon(pc) || IndependentCoven.Enabled && IndependentCoven.CanHoldBook(pc);
 
+    internal static string GetNecronomiconMark(PlayerControl seer, PlayerControl target) =>
+        HasNecronomicon(target) && (seer == target ||
+            seer.IsPlayerCoven() && target.IsPlayerCoven() &&
+            (!IndependentCoven.Enabled || IndependentCoven.AreAllies(seer, target)))
+            ? ColorString(GetRoleColor(CustomRoles.Coven), "♣") : string.Empty;
+
     public static bool HasNecronomicon(PlayerControl pc) => pc != null && HasNecronomicon(pc.PlayerId);
     public static bool HasNecronomicon(byte playerId) => IndependentCoven.Enabled
         ? IndependentCoven.HasBook(playerId) : necroHolder == playerId;

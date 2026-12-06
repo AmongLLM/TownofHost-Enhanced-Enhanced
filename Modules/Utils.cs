@@ -2014,6 +2014,7 @@ public static class Utils
                 // ====== Add SelfMark for seer ======
                 SelfMark.Append(seerRoleClass?.GetMark(seer, seer, isForMeeting: isForMeeting));
                 SelfMark.Append(CustomRoleManager.GetMarkOthers(seer, seer, isForMeeting: isForMeeting));
+                SelfMark.Append(CovenManager.GetNecronomiconMark(seer, seer));
 
                 if (seer.Is(CustomRoles.Lovers))
                     SelfMark.Append(ColorString(GetRoleColor(CustomRoles.Lovers), "♥"));
@@ -2202,11 +2203,7 @@ public static class Utils
                         if (seer.Is(Custom_Team.Impostor) && target.Is(CustomRoles.Snitch) && target.Is(CustomRoles.Madmate) && target.GetPlayerTaskState().IsTaskFinished)
                             TargetMark.Append(ColorString(GetRoleColor(CustomRoles.Impostor), "★"));
 
-                        if (seer.IsPlayerCoven() && target.IsPlayerCoven() && CovenManager.HasNecronomicon(target) &&
-                            (!IndependentCoven.Enabled || IndependentCoven.AreAllies(seer, target)))
-                        {
-                            TargetMark.Append(Utils.ColorString(Utils.GetRoleColor(CustomRoles.Coven), "♣"));
-                        }
+                        TargetMark.Append(CovenManager.GetNecronomiconMark(seer, target));
 
 
                         if (target.Is(CustomRoles.Cyber) && Cyber.CyberKnown.GetBool())
@@ -2253,7 +2250,7 @@ public static class Utils
                             TargetPlayerName = tempNameText;
 
                         // ========= Only During Meeting =========
-                        if (isForMeeting && !PlayerIdentifiers.Manages(false))
+                        if (isForMeeting && seerRole != CustomRoles.Ritualist && !PlayerIdentifiers.Manages(false))
                         {
                             // Guesser Mode is On ID
                             if (Options.GuesserMode.GetBool())
