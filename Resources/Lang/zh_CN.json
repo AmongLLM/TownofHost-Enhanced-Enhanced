@@ -3941,6 +3941,8 @@
   "C&R_AlreadyCaptured": "该劫匪已经被抓获。",
   "C&R_EnergyShieldBlocked": "能量护盾抵挡了抓捕。",
   "C&R_NotifyRobbersWhenCaptured": "抓获时通知其他劫匪",
+  "C&R_ShowCapturedCountToRobbers": "向劫匪显示被捕人数",
+  "C&R_CapturedCount": "已被捕：{0}",
   "C&R_OtherRobberCaptured": "另一名劫匪被抓获了！",
   "Robber": "劫匪",
   "RobberInfo": "达到设定的任务目标即可获胜",
