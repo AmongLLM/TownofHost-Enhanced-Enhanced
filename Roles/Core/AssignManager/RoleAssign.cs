@@ -61,7 +61,9 @@ public static class RoleAssign
     }
 
     private static bool NeedsImpostor(RoleAssignmentRequest request, bool useVariableImpostors, ICollection<CustomRoles> roles)
-        => useVariableImpostors && request.Quotas[AssignmentTeam.Impostor] == 0 && !Options.NoGameEnd.GetBool()
+        => useVariableImpostors && request.Quotas[AssignmentTeam.Impostor] == 0
+            && (Options.ImpRolesMinPlayer.GetInt() != 0 || Options.ImpRolesMaxPlayer.GetInt() != 0)
+            && !Options.NoGameEnd.GetBool()
             && WouldEndWithoutImpostors(roles, IndependentCoven.IsSelected(request.Seed));
 
     private static bool WouldEndWithoutImpostors(ICollection<CustomRoles> roles, bool independentCoven)
