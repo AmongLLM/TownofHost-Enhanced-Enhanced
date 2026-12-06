@@ -486,28 +486,7 @@ internal class ChatCommands
                         break;
                     }
 
-                    var allAlivePlayers = Main.AllAlivePlayerControls;
-                    int impnum = allAlivePlayers.Count(pc => pc.Is(Custom_Team.Impostor));
-                    int madnum = allAlivePlayers.Count(pc => pc.GetCustomRole().IsMadmate() || pc.Is(CustomRoles.Madmate));
-                    int neutralnum = allAlivePlayers.Count(pc => pc.GetCustomRole().IsNK());
-                    int apocnum = allAlivePlayers.Count(pc => pc.IsNeutralApocalypse() || pc.IsTransformedNeutralApocalypse());
-                    int covnum = allAlivePlayers.Count(pc => pc.Is(Custom_Team.Coven));
-
-                    var sub = new StringBuilder();
-                    sub.Append(string.Format(GetString("Remaining.ImpostorCount"), impnum));
-
-                    if (Options.ShowMadmatesInLeftCommand.GetBool())
-                        sub.Append(string.Format("\n\r" + GetString("Remaining.MadmateCount"), madnum));
-
-                    if (Options.ShowApocalypseInLeftCommand.GetBool())
-                        sub.Append(string.Format("\n\r" + GetString("Remaining.ApocalypseCount"), apocnum));
-
-                    if (Options.ShowCovenInLeftCommand.GetBool())
-                        sub.Append(string.Format("\n\r" + GetString("Remaining.CovenCount"), covnum));
-
-                    sub.Append(string.Format("\n\r" + GetString("Remaining.NeutralCount"), neutralnum));
-
-                    Utils.SendMessage(sub.ToString(), PlayerControl.LocalPlayer.PlayerId);
+                    Utils.SendMessage(GetRemainingKillerCountText(localCommand: true), PlayerControl.LocalPlayer.PlayerId);
                     break;
                 case "/vote":
                 case "/投票":
@@ -1785,6 +1764,41 @@ internal class ChatCommands
         return ($"<size={RoleSettingsSize}>{settings}</size>", title);
     }
 
+    private static string GetRemainingKillerCountText(bool localCommand)
+    {
+        var allAlivePlayers = Main.AllAlivePlayerControls;
+        bool showIndependentCoven = Options.ShowIndependentCovenInLeftCommand.GetBool() && IndependentCoven.Enabled;
+        var players = showIndependentCoven
+            ? allAlivePlayers.Where(pc => !IndependentCoven.GroupOf(pc).HasValue).ToArray()
+            : allAlivePlayers;
+
+        int impnum = players.Count(pc => pc.Is(Custom_Team.Impostor));
+        int madnum = players.Count(pc => pc.GetCustomRole().IsMadmate() || pc.Is(CustomRoles.Madmate));
+        int apocnum = localCommand
+            ? players.Count(pc => pc.IsNeutralApocalypse() || pc.IsTransformedNeutralApocalypse())
+            : players.Count(pc => pc.GetCustomRole().IsNA());
+        int covnum = players.Count(pc => pc.Is(Custom_Team.Coven));
+        int neutralnum = players.Count(pc => pc.GetCustomRole().IsNK());
+
+        var sub = new StringBuilder();
+        sub.AppendFormat(GetString("Remaining.ImpostorCount"), impnum);
+
+        if (Options.ShowMadmatesInLeftCommand.GetBool())
+            sub.AppendFormat("\n\r" + GetString("Remaining.MadmateCount"), madnum);
+
+        if (Options.ShowApocalypseInLeftCommand.GetBool())
+            sub.AppendFormat("\n\r" + GetString("Remaining.ApocalypseCount"), apocnum);
+
+        if (Options.ShowCovenInLeftCommand.GetBool())
+            sub.AppendFormat("\n\r" + GetString("Remaining.CovenCount"), covnum);
+
+        if (showIndependentCoven)
+            sub.AppendFormat("\n\r" + GetString("Remaining.IndependentCovenCount"), allAlivePlayers.Length - players.Length);
+
+        sub.AppendFormat("\n\r" + GetString("Remaining.NeutralCount"), neutralnum);
+        return sub.ToString();
+    }
+
     public static void OnReceiveChat(PlayerControl player, string text, out bool canceled)
     {
         // Always consume the envelope, including unknown/malformed commands and
@@ -2105,29 +2119,7 @@ internal class ChatCommands
                     break;
                 }
 
-                var allAlivePlayers = Main.AllAlivePlayerControls;
-                int impnum = allAlivePlayers.Count(pc => pc.Is(Custom_Team.Impostor));
-                int madnum = allAlivePlayers.Count(pc => pc.GetCustomRole().IsMadmate() || pc.Is(CustomRoles.Madmate));
-                int apocnum = allAlivePlayers.Count(pc => pc.GetCustomRole().IsNA());
-                int neutralnum = allAlivePlayers.Count(pc => pc.GetCustomRole().IsNK());
-                int covnum = allAlivePlayers.Count(pc => pc.Is(Custom_Team.Coven));
-
-
-                var sub = new StringBuilder();
-                sub.Append(string.Format(GetString("Remaining.ImpostorCount"), impnum));
-
-                if (Options.ShowMadmatesInLeftCommand.GetBool())
-                    sub.Append(string.Format("\n\r" + GetString("Remaining.MadmateCount"), madnum));
-
-                if (Options.ShowApocalypseInLeftCommand.GetBool())
-                    sub.Append(string.Format("\n\r" + GetString("Remaining.ApocalypseCount"), apocnum));
-
-                if (Options.ShowCovenInLeftCommand.GetBool())
-                    sub.Append(string.Format("\n\r" + GetString("Remaining.CovenCount"), covnum));
-
-                sub.Append(string.Format("\n\r" + GetString("Remaining.NeutralCount"), neutralnum));
-
-                Utils.SendMessage(sub.ToString(), player.PlayerId);
+                Utils.SendMessage(GetRemainingKillerCountText(localCommand: false), player.PlayerId);
                 break;
 
             case "/d":

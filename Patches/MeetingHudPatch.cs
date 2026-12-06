@@ -438,6 +438,8 @@ class CheckForEndVotingPatch
         int neutralnum = 0;
         int apocnum = 0;
         int covennum = 0;
+        int independentCovenNum = 0;
+        bool showIndependentCoven = Options.ShowIndependentCovenRemainOnEject.GetBool();
 
         if (CustomRoles.Bard.RoleExist())
         {
@@ -454,18 +456,22 @@ class CheckForEndVotingPatch
 
         foreach (var pc in Main.AllAlivePlayerControls)
         {
+            if (pc.PlayerId == exileId) continue;
+
             var pc_role = pc.GetCustomRole();
-            if (IndependentCoven.GroupOf(pc).HasValue && pc != exiledPlayer.Object)
-                neutralnum++;
-            else if (pc_role.IsImpostor() && pc != exiledPlayer.Object)
+            if (IndependentCoven.GroupOf(pc).HasValue)
+                independentCovenNum++;
+            else if (pc_role.IsImpostor())
                 impnum++;
-            else if (pc_role.IsNK() && pc != exiledPlayer.Object)
+            else if (pc_role.IsNK())
                 neutralnum++;
-            else if (pc_role.IsNA() && pc != exiledPlayer.Object)
+            else if (pc_role.IsNA())
                 apocnum++;
-            else if (pc_role.IsCoven() && pc != exiledPlayer.Object)
+            else if (pc_role.IsCoven())
                 covennum++;
         }
+        if (!showIndependentCoven) neutralnum += independentCovenNum;
+
         switch (Options.CEMode.GetInt())
         {
             case 0:
@@ -532,6 +538,8 @@ class CheckForEndVotingPatch
                 name += string.Format(GetString("ApocRemain"), apocnum) + comma;
             if (Options.ShowCovenRemainOnEject.GetBool() && covennum > 0)
                 name += string.Format(GetString("CovenRemain"), covennum) + comma;
+            if (showIndependentCoven && independentCovenNum > 0)
+                name += string.Format(GetString("IndependentCovenRemain"), independentCovenNum) + comma;
         }
 
     EndOfSession:
