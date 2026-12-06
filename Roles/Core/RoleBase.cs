@@ -111,7 +111,7 @@ public abstract class RoleBase
     /// <summary>
     /// A generic method to set if a impostor/SS base may use kill button.
     /// </summary>
-    public virtual bool CanUseKillButton(PlayerControl pc) => pc.Is(Custom_Team.Impostor) && pc.IsAlive();
+    public virtual bool CanUseKillButton(PlayerControl pc) => pc.GetCustomRole().GetCustomRoleTeam() == Custom_Team.Impostor && pc.IsAlive();
 
     /// <summary>
     /// A generic method to set if a impostor/SS base may vent.
