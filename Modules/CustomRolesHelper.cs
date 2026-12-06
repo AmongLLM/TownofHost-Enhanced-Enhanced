@@ -445,14 +445,17 @@ public static class CustomRolesHelper
         //settings disabled,hurried cant be recruited
         else if (target.Is(CustomRoles.Hurried) && !Hurried.CanBeConverted.GetBool()) return false;
 
-        //Coven Leader cant be recruited when they have the necronomicon
-        else if (CovenManager.HasNecronomicon(target.PlayerId) && target.Is(CustomRoles.CovenLeader)) return false;
+        bool isRitualist = recruiter.Is(CustomRoles.Ritualist);
+        bool canRitualizeCovenAlly = isRitualist && CovenManager.IsAlly(recruiter, target) && Ritualist.CanConvertCovenAlly(addon);
 
-        if ((recruiter.Is(CustomRoles.Ritualist) || addon == CustomRoles.Enchanted) && !Ritualist.CanBeConverted(recruiter, target, addon)) return false;
+        // The converted Ritualist option also covers a Coven ally holding the book.
+        if (!canRitualizeCovenAlly && target.Is(CustomRoles.CovenLeader) && CovenManager.HasNecronomicon(target)) return false;
+
+        if ((isRitualist || addon == CustomRoles.Enchanted) && !Ritualist.CanBeConverted(recruiter, target, addon)) return false;
 
         return addon switch
         {
-            CustomRoles.Charmed => Cultist.CanBeCharmed(target),
+            CustomRoles.Charmed => Cultist.CanBeCharmed(target, canRitualizeCovenAlly),
             CustomRoles.Madmate => recruiter.Is(CustomRoles.Gangster) ? target.CanBeMadmate(forGangster: true) : target.CanBeMadmate(forAdmirer: true),
             CustomRoles.Admired => Admirer.CanBeAdmired(target, recruiter),
             CustomRoles.Enchanted => true,

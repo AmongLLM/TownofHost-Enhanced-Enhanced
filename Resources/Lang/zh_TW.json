@@ -1496,6 +1496,7 @@
   "SkillLimitTimes": "技能使用次數上限",
   "CanKill": "可以殺人",
   "KillCooldown": "殺人冷卻時間",
+  "OverrideKillCooldown": "覆寫殺人冷卻時間",
   "CanVent": "可以使用通風管",
   "CantMoveOnVents": "無法在管道內移動(在<color=#66a186>Dleks</color>中不生效)",
   "ImpostorVision": "擁有<color=#ff1919>偽裝者</color>視野",
