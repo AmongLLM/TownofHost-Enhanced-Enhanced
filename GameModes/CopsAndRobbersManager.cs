@@ -69,6 +69,7 @@ internal static class CopsAndRobbersManager
     private static OptionItem CandR_ScopeChance;
     private static OptionItem CandR_ScopeIncrease;
     private static OptionItem CandR_NotifyRobbersWhenCaptured;
+    private static OptionItem CandR_ShowCapturedCountToRobbers;
     private static OptionItem CandR_RobberTaskWinPercentage;
     private static OptionItem CandR_RobberVentDuration;
     private static OptionItem CandR_RobberVentCooldown;
@@ -214,6 +215,10 @@ internal static class CopsAndRobbersManager
             .SetGameMode(CustomGameMode.CandR)
             .SetColor(new Color32(255, 140, 0, byte.MaxValue));
 
+        CandR_ShowCapturedCountToRobbers = BooleanOptionItem.Create(Id + 37, "C&R_ShowCapturedCountToRobbers", false, TabGroup.ModSettings, false)
+            .SetGameMode(CustomGameMode.CandR)
+            .SetColor(new Color32(255, 140, 0, byte.MaxValue));
+
         CandR_RobberVentDuration = FloatOptionItem.Create(Id + 22, "C&R_RobberVentDuration", new(1f, 20f, 0.5f), 10f, TabGroup.ModSettings, false)
             .SetGameMode(CustomGameMode.CandR)
             .SetColor(new Color32(255, 140, 0, byte.MaxValue))
@@ -280,7 +285,7 @@ internal static class CopsAndRobbersManager
             .SetValueFormat(OptionFormat.Percent)
             .SetParent(CandR_RobberAbilityTriggerChance);
 
-        roleSettings[CustomRoles.Robber] = [CandR_NotifyRobbersWhenCaptured, CandR_RobberVentDuration, CandR_RobberVentCooldown, CandR_ReleaseCooldownForCaptured, CandR_ReleaseCooldownForRobber, CandR_RobberAbilityTriggerChance];
+        roleSettings[CustomRoles.Robber] = [CandR_NotifyRobbersWhenCaptured, CandR_ShowCapturedCountToRobbers, CandR_RobberVentDuration, CandR_RobberVentCooldown, CandR_ReleaseCooldownForCaptured, CandR_ReleaseCooldownForRobber, CandR_RobberAbilityTriggerChance];
     }
 
     public enum RoleType
@@ -864,14 +869,7 @@ internal static class CopsAndRobbersManager
             Vector2 robberLocation = robber.GetCustomPosition();
             robber.AddCaptured(robberLocation);
             numCaptures = captured.Count;
-            foreach (var pid in cops)
-            {
-                var player = Utils.GetPlayerById(pid);
-                if (player != null)
-                {
-                    Utils.NotifyRoles(SpecifySeer: player);
-                }
-            }
+            RefreshCapturedCountDisplay();
 
             if (CandR_NotifyRobbersWhenCaptured.GetBool())
             {
@@ -1162,7 +1160,7 @@ internal static class CopsAndRobbersManager
         Color32 textColor = Color.white;
         if (cops.Contains(playerId))
         {
-            progressText = $" ({numCaptures}/{numRobbers})";
+            progressText = $" ({CapturedCountText})";
             textColor = Utils.GetRoleColor(CustomRoles.Cop);
         }
         else if (robbers.Contains(playerId))
@@ -1173,6 +1171,29 @@ internal static class CopsAndRobbersManager
             textColor = taskState.IsTaskFinished? Color.green : Utils.GetRoleColor(CustomRoles.Robber);
         }
         return Utils.ColorString(textColor, progressText);
+    }
+
+    private static string CapturedCountText => $"{numCaptures}/{numRobbers}";
+
+    public static string GetRobberCapturedCountText(byte playerId)
+    {
+        if (!CandR_ShowCapturedCountToRobbers.GetBool() || !robbers.Contains(playerId))
+            return string.Empty;
+
+        return string.Format(GetString("C&R_CapturedCount"), CapturedCountText);
+    }
+
+    private static void RefreshCapturedCountDisplay()
+    {
+        bool showRobbers = CandR_ShowCapturedCountToRobbers.GetBool();
+        foreach (var player in Main.AllPlayerControls)
+        {
+            if (player == null || player.Data.Disconnected) continue;
+            var playerId = player.PlayerId;
+            bool isCop = cops.Contains(playerId);
+            if (isCop || (showRobbers && robbers.Contains(playerId)))
+                Utils.NotifyRoles(SpecifySeer: player, ForceLoop: isCop);
+        }
     }
 
     public static void OnPlayerDisconnect(byte playerId)
@@ -1190,14 +1211,7 @@ internal static class CopsAndRobbersManager
             }
             numRobbers--;
             SendCandRData(5);
-            foreach (var pid in cops)
-            {
-                var player = Utils.GetPlayerById(pid);
-                if (player != null)
-                {
-                    Utils.NotifyRoles(SpecifySeer: player);
-                }
-            }
+            RefreshCapturedCountDisplay();
         }
         cops.Remove(playerId);
         RemoveCopAbility.Remove(playerId);
@@ -1210,7 +1224,10 @@ internal static class CopsAndRobbersManager
     {
         var timeText = string.Format(GetString("FFATimeRemain"), RoundTime.ToString());
         var taskProgress = GetTeamTaskProgressText();
-        return string.IsNullOrEmpty(taskProgress) ? timeText : $"{timeText}\n{taskProgress}";
+        var capturedCount = GetRobberCapturedCountText(PlayerControl.LocalPlayer.PlayerId);
+        if (taskProgress.Length > 0) timeText += $"\n{taskProgress}";
+        if (capturedCount.Length > 0) timeText += $"\n{capturedCount}";
+        return timeText;
     }
 
     public static int GetRobberTaskWinGoal(int totalTasks)
@@ -1299,7 +1316,7 @@ internal static class CopsAndRobbersManager
                 // Check if captured release
                 if (captured.Any())
                 {
-                    foreach ((var captureId, Vector2 capturedLocation) in captured)
+                    foreach (var captureId in captured.Keys)
                     {
                         if (captureId == byte.MaxValue) continue;
                         PlayerControl capturedPC = Utils.GetPlayerById(captureId);
@@ -1307,7 +1324,8 @@ internal static class CopsAndRobbersManager
 
                         if (captured.ContainsKey(robberId)) continue; // excluding all the captured players
 
-                        float dis = Utils.GetDistance(capturedLocation, currentRobberLocation);
+                        // The capture anchor can differ from the player's current position on the host.
+                        float dis = Utils.GetDistance(capturedPC.GetCustomPosition(), currentRobberLocation);
                         if (dis < 0.3f)
                         {
                             var releaseCDforCapture = now - capturedTime[captureId];
@@ -1357,14 +1375,7 @@ internal static class CopsAndRobbersManager
                         removeCaptured.Clear();
                         numCaptures = captured.Count;
                         SendCandRData(4, capturedCount: numCaptures);
-                        foreach (var pid in cops)
-                        {
-                            var player = Utils.GetPlayerById(pid);
-                            if (player != null)
-                            {
-                                Utils.NotifyRoles(SpecifySeer: player);
-                            }
-                        }
+                        RefreshCapturedCountDisplay();
                     }
                 }
 

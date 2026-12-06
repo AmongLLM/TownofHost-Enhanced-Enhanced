@@ -2054,6 +2054,15 @@ public static class Utils
                             if (SelfSuffix.Length > 0) SelfSuffix.Append("\r\n");
                             SelfSuffix.Append(teamTaskProgress);
                         }
+                        if (!isForMeeting)
+                        {
+                            var capturedCount = CopsAndRobbersManager.GetRobberCapturedCountText(seer.PlayerId);
+                            if (capturedCount.Length > 0)
+                            {
+                                if (SelfSuffix.Length > 0) SelfSuffix.Append("\r\n");
+                                SelfSuffix.Append(capturedCount);
+                            }
+                        }
                         break;
                 }
 

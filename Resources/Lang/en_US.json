@@ -4330,6 +4330,8 @@
   "C&R_AlreadyCaptured": "This robber has already been captured.",
   "C&R_EnergyShieldBlocked": "Capture blocked by an energy shield.",
   "C&R_NotifyRobbersWhenCaptured": "Notify Robbers when captured",
+  "C&R_ShowCapturedCountToRobbers": "Show captured count to Robbers",
+  "C&R_CapturedCount": "Captured: {0}",
   "C&R_OtherRobberCaptured": "Another robber was captured!",
   "Robber": "Robber",
   "RobberInfo": "Reach the selected task goal to win",
