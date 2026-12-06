@@ -62,13 +62,20 @@ internal class CovenLeader : CovenManager
             killer.Notify(GetString("CovenLeaderNoRetrain"));
             return;
         }
-        if (!HasNecronomicon(killer) && killer.IsPlayerCoven() &&
-            (!target.IsPlayerCoven() || (IndependentCoven.Enabled && !IsAlly(killer, target))))
+        bool hasNecronomicon = HasNecronomicon(killer);
+        bool isLoyal = target.Is(CustomRoles.Loyal);
+        bool targetIsAlly = IsAlly(killer, target);
+        bool isLoyalAlly = isLoyal && targetIsAlly && IsAlly(killer, killer);
+        if (!hasNecronomicon && killer.IsPlayerCoven() &&
+            (!target.IsPlayerCoven() || (IndependentCoven.Enabled && !targetIsAlly) || (isLoyal && !isLoyalAlly)))
         {
             killer.Notify(GetString("CovenLeaderRetrainNonCoven"));
             return;
         }
-        if (HasNecronomicon(killer) && !IsHelper(killer, target))
+
+        bool retrainImmediately = (!isLoyal || isLoyalAlly) &&
+            ((hasNecronomicon && isLoyalAlly) || IsHelper(killer, target));
+        if (hasNecronomicon && !retrainImmediately)
         {
             killer.Notify(GetString("CovenLeaderRetrainNonHelper"));
             return;
@@ -81,7 +88,7 @@ internal class CovenLeader : CovenManager
             selectedRole = CustomRolesHelper.AllRoles.Where(role => (role.IsCoven() && (role.IsEnable()))).ToList().RandomElement();
         killer.ResetKillCooldown();
         killer.SetKillCooldown();
-        if (IsHelper(killer, target))
+        if (retrainImmediately)
         {
             Logger.Info($"Coven Leader directly Retraining [{target.PlayerId}]{target.GetNameWithRole()} => {selectedRole}", "CovenLeader");
             target.Notify(string.Format(GetString("CovenLeaderRetrainInGameNotif"), CustomRoles.CovenLeader.ToColoredString(), selectedRole.ToColoredString()));

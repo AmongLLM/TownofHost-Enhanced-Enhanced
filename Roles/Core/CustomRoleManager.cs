@@ -177,6 +177,15 @@ public static class CustomRoleManager
             return false;
         }
 
+        // Enchanted impostor roles keep their kill ability and follow their current Coven allegiance.
+        if (killer.Is(CustomRoles.Enchanted) && killer.GetCustomRole().GetCustomRoleTeam() == Custom_Team.Impostor &&
+            (CovenManager.IsAlly(killer, target) || CovenManager.IsAlly(killer, affectedTarget)))
+        {
+            killer.Notify(Translator.GetString("CovenDontKillOtherCoven"));
+            __state = true;
+            return false;
+        }
+
         if (target != null && target.Is(CustomRoles.Fragile))
         {
             if (Fragile.KillFragile(killer, target))
