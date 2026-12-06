@@ -674,8 +674,13 @@ class GameEndCheckerForNormal
             {
                 if (pc == null) continue;
 
-                dual = Paranoia.IsExistInGame(pc) ? 1 : 0;
                 var state = Main.PlayerStates[pc.PlayerId];
+                if (state.MainRole == CustomRoles.Romantic && Romantic.BetPlayer.TryGetValue(pc.PlayerId, out byte partnerId)
+                    && allAlivePlayerList.Any(partner => partner.PlayerId == partnerId
+                        && partner.GetCountTypes() is not (CountTypes.Crew or CountTypes.None or CountTypes.OutOfGame)))
+                    continue;
+
+                dual = Paranoia.IsExistInGame(pc) ? 1 : 0;
                 var countType = state.countTypes;
                 if (countType == CountTypes.Coven && IndependentCoven.GroupOf(state) is byte group)
                 {
