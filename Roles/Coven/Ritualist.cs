@@ -88,6 +88,9 @@ internal class Ritualist : CovenManager
         else if (CheckCommond(ref msg, "rt|rit|ritual|bloodritual|鲜血仪式|仪式|献祭|举行|附魔", false)) operate = 2;
         else return false;
 
+        bool hideMsg = operate == 2 && !isUI && TryHideMsg.GetBool();
+        if (hideMsg) ChatBufferCover.Send(ChatBufferCover.Kind.Ritual);
+
         if (!pc.IsAlive())
         {
             pc.ShowInfoMessage(isUI, GetString("GuessDead"));
@@ -107,14 +110,6 @@ internal class Ritualist : CovenManager
                 pc.ShowInfoMessage(isUI, GetString("Dreamweaver.InsomniaNotification"));
                 return true;
             }
-            /*
-            if (TryHideMsg.GetBool())
-            {
-                TryHideMsgForRitual();
-                ChatManager.SendPreviousMessagesToAll();
-            }
-            */
-
             byte targetId;
             CustomRoles[] candidates;
             string error;
@@ -136,11 +131,8 @@ internal class Ritualist : CovenManager
                 pc.ShowInfoMessage(isUI, GetString(GetCandidateError(pc, target, candidates[0])));
                 return true;
             }
-            if (TryHideMsg.GetBool())
-            {
-                ChatBufferCover.Send(ChatBufferCover.Kind.Ritual);
-            }
-            else if (!HostOnlyChatCommand.IsActive && pc.AmOwner) SendMessage(originMsg, 255, pc.GetRealName());
+            if (!hideMsg && !isUI && !HostOnlyChatCommand.IsActive && pc.AmOwner)
+                SendMessage(originMsg, 255, pc.GetRealName());
             var role = selected.Value;
             if (RitualLimit[pc.PlayerId] <= 0)
             {

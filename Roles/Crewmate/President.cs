@@ -196,15 +196,8 @@ internal class President : RoleBase
         }
         EndMsg(pc, $"/finish");
     }
-    public override bool OnRoleGuess(bool isUI, PlayerControl target, PlayerControl guesser, CustomRoles role, ref bool guesserSuicide)
-    {
-        if (CheckPresidentReveal[target.PlayerId] && !PresidentCanBeGuessedAfterRevealing.GetBool())
-        {
-            guesser.ShowInfoMessage(isUI, GetString("GuessPresident"));
-            return true;
-        }
-        return false;
-    }
+    public override string GetGuessedRoleError(PlayerControl guesser, PlayerControl target, CustomRoles role)
+        => CheckReveal(target.PlayerId) && !PresidentCanBeGuessedAfterRevealing.GetBool() ? "GuessPresident" : null;
     public override bool KnowRoleTarget(PlayerControl seer, PlayerControl target)
         => (target.Is(CustomRoles.President) && seer.GetCustomRole().IsCrewmate() && !seer.Is(CustomRoles.Madmate) && CheckPresidentReveal[target.PlayerId] == true) ||
             (target.Is(CustomRoles.President) && seer.Is(CustomRoles.Madmate) && MadmatesSeePresident.GetBool() && CheckPresidentReveal[target.PlayerId] == true) ||
