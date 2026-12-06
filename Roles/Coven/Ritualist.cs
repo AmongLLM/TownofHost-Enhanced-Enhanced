@@ -27,6 +27,8 @@ internal class Ritualist : CovenManager
     public static OptionItem EnchantedKnowsEnchanted;
     public static OptionItem ConvertedRitCanTargetCoven;
     public static OptionItem TNACanBeRitualed;
+    private static OptionItem OverrideKillCooldown;
+    private static OptionItem KillCooldown;
 
     private static readonly Dictionary<byte, int> RitualLimit = [];
     private static readonly Dictionary<byte, List<byte>> EnchantedPlayers = [];
@@ -42,6 +44,9 @@ internal class Ritualist : CovenManager
         EnchantedKnowsEnchanted = BooleanOptionItem.Create(Id + 13, "RitualistEnchantedKnowsEnchanted", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         ConvertedRitCanTargetCoven = BooleanOptionItem.Create(Id + 14, "RitualistConvertedRitCanTargetCoven", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
         TNACanBeRitualed = BooleanOptionItem.Create(Id + 15, "RitualistCanTargetTransformedApocalypse", false, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
+        OverrideKillCooldown = BooleanOptionItem.Create(Id + 16, "OverrideKillCooldown", false, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[CustomRoles.Ritualist]);
+        KillCooldown = FloatOptionItem.Create(Id + 17, GeneralOption.KillCooldown, new(0f, 180f, 2.5f), 30f, TabGroup.CovenRoles, false).SetParent(OverrideKillCooldown)
+            .SetValueFormat(OptionFormat.Seconds);
     }
     public override void Init()
     {
@@ -54,6 +59,8 @@ internal class Ritualist : CovenManager
         RitualLimit[PlayerId] = MaxRitsPerRound.GetInt();
     }
     public override bool CanUseKillButton(PlayerControl pc) => CanKill(pc);
+    public override void SetKillCooldown(byte id) =>
+        Main.AllPlayerKillCooldown[id] = OverrideKillCooldown.GetBool() ? KillCooldown.GetFloat() : DefaultKillCooldown;
     public override void OnReportDeadBody(PlayerControl hatsune, NetworkedPlayerInfo miku)
     {
         foreach (var pid in RitualLimit.Keys)
@@ -289,11 +296,13 @@ internal class Ritualist : CovenManager
         }
         return false;
     }
+    internal static bool CanConvertCovenAlly(CustomRoles addon) =>
+        addon is not (CustomRoles.Enchanted or CustomRoles.NotAssigned) && ConvertedRitCanTargetCoven.GetBool();
+
     public static bool CanBeConverted(PlayerControl recruiter, PlayerControl target, CustomRoles addon)
     {
         if (target.IsTransformedNeutralApocalypse() && !TNACanBeRitualed.GetBool()) return false;
 
-        return !IsAlly(recruiter, target)
-            || (addon is not (CustomRoles.Enchanted or CustomRoles.NotAssigned) && ConvertedRitCanTargetCoven.GetBool());
+        return !IsAlly(recruiter, target) || CanConvertCovenAlly(addon);
     }
 }

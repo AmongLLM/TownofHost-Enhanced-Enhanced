@@ -23,6 +23,8 @@ internal class Dreamweaver : CovenManager
     private static OptionItem AbilityCooldown;
     private static OptionItem NeutralsCanBeDreamwoven;
     private static OptionItem ImpostorsCanBeDreamwoven;
+    private static OptionItem OverrideKillCooldown;
+    private static OptionItem KillCooldown;
 
     private static readonly Dictionary<byte, HashSet<byte>> DreamwovenList = [];
     private static readonly Dictionary<byte, HashSet<byte>> InsomniaList = [];
@@ -36,6 +38,9 @@ internal class Dreamweaver : CovenManager
                 .SetValueFormat(OptionFormat.Seconds);
         NeutralsCanBeDreamwoven = BooleanOptionItem.Create(Id + 11, "DreamweaverSettings.CanDreamweaveNeutrals", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[Role]);
         ImpostorsCanBeDreamwoven = BooleanOptionItem.Create(Id + 12, "DreamweaverSettings.CanDreamweaveImpostors", true, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[Role]);
+        OverrideKillCooldown = BooleanOptionItem.Create(Id + 13, "OverrideKillCooldown", false, TabGroup.CovenRoles, false).SetParent(CustomRoleSpawnChances[Role]);
+        KillCooldown = FloatOptionItem.Create(Id + 14, GeneralOption.KillCooldown, new(0f, 180f, 2.5f), 30f, TabGroup.CovenRoles, false).SetParent(OverrideKillCooldown)
+            .SetValueFormat(OptionFormat.Seconds);
     }
     public override void Init()
     {
@@ -146,6 +151,9 @@ internal class Dreamweaver : CovenManager
         SendRPC(0, killer, target);
 
         killer.ResetKillCooldown();
+        // A direct timer update is capped by the client's current cooldown.
+        if (OverrideKillCooldown.GetBool() && DisableShieldAnimations.GetBool() && killer.IsModded())
+            killer.SyncSettings();
         killer.SetKillCooldown();
         killer.Notify(string.Format(GetString("Dreamweaver.DreamweaveSuccess"), target.GetRealName()));
     }
@@ -189,7 +197,12 @@ internal class Dreamweaver : CovenManager
                     killer.Notify(GetString("CovenDontKillOtherCoven"));
                     return false;
                 }
-                else return true;
+                if (OverrideKillCooldown.GetBool())
+                {
+                    Main.AllPlayerKillCooldown[killer.PlayerId] = KillCooldown.GetFloat();
+                    killer.SyncSettings();
+                }
+                return true;
             }
         }
         return false;

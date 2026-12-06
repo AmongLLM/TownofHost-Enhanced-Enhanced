@@ -1730,6 +1730,7 @@
   "SkillLimitTimes": "技能使用次数上限",
   "CanKill": "可以击杀",
   "KillCooldown": "击杀冷却时间",
+  "OverrideKillCooldown": "覆盖击杀冷却时间",
   "CanVent": "可以使用通风管道",
   "CantMoveOnVents": "不能在进入管道后移动（无法在<color=#66a186>反转飞船</color>上使用）",
   "ImpostorVision": "拥有<color=#ff1919>内鬼</color>的视野",
