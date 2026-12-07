@@ -1150,7 +1150,7 @@ class IntroCutsceneDestroyPatch
             };
             try
             {
-                if (chatVisible) Utils.SetChatVisibleForEveryone();
+                if (chatVisible) IntroChatMeeting.Start();
             }
             catch (Exception error)
             {

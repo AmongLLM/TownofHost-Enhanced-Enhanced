@@ -139,6 +139,12 @@ class CheckMurderPatch
     }
     public static bool CheckForInvalidMurdering(PlayerControl killer, PlayerControl target, bool checkCanUseKillButton = false)
     {
+        if (Options.CurrentGameMode == CustomGameMode.FFA && FFAManager.OpeningExilePending)
+        {
+            Logger.Info("FFA is still starting, the kill was canceled", "CheckMurder");
+            return false;
+        }
+
         // Killer is already dead
         if (!killer.IsAlive())
         {

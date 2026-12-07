@@ -1345,8 +1345,9 @@ class SetHighlightedPatch
 [HarmonyPatch(typeof(MeetingHud), nameof(MeetingHud.OnDestroy))]
 class MeetingHudOnDestroyPatch
 {
-    public static void Postfix()
+    public static void Postfix(MeetingHud __instance)
     {
+        if (IntroChatMeeting.IsTemporary(__instance)) return;
         MeetingStates.FirstMeeting = false;
         Logger.Info($"Meeting ended | map={CustomMapCompatibility.GetMapDescription()}", "Phase");
         if (AmongUsClient.Instance.AmHost)

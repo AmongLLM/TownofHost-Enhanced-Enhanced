@@ -201,7 +201,7 @@ public static class SpeedrunManager
 
     internal static void BeginGameplayIfReady()
     {
-        if (!tasksAssigned || !Main.IntroDestroyed || StartedAt != 0) return;
+        if (!tasksAssigned || !Main.IntroDestroyed || StartedAt != 0 || IntroChatMeeting.IsActive) return;
 
         StartedAt = GetTimeStamp();
         var alive = GetAliveRunners();

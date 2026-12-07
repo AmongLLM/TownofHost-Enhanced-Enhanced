@@ -15,13 +15,14 @@ class ExileControllerWrapUpPatch
     {
         public static void Prefix()
         {
-            CheckAndDoRandomSpawn();
+            if (!IntroChatMeeting.IsActive || AmongUsClient.Instance.AmHost) CheckAndDoRandomSpawn();
         }
         public static void Postfix(ExileController __instance) => FinishMeeting(__instance.initData.networkedPlayer, "ExileController.WrapUp");
     }
 
     internal static void FinishMeeting(NetworkedPlayerInfo exiled, string wrapUpMethod)
     {
+        if (IntroChatMeeting.IsActive) return;
         LogExileEnd(wrapUpMethod);
         try
         {
@@ -76,7 +77,7 @@ class ExileControllerWrapUpPatch
     {
         public static void Postfix(ExileController __instance)
         {
-            if (!__instance.TryCast<AirshipExileController>()) return;
+            if (!__instance.TryCast<AirshipExileController>() || IntroChatMeeting.IsActive) return;
             AntiBlackout.OnAirshipSpawn(PlayerControl.LocalPlayer);
             RestoreLocalGameplay();
         }
@@ -86,7 +87,8 @@ class ExileControllerWrapUpPatch
     {
         if (!AmongUsClient.Instance.AmHost) return;
         var controller = ExileController.Instance?.TryCast<AirshipExileController>();
-        if (controller == null || !AntiBlackout.TryBeginAirshipRecovery(controller.initData.networkedPlayer)) return;
+        if (controller == null || IntroChatMeeting.IsActive
+            || !AntiBlackout.TryBeginAirshipRecovery(controller.initData.networkedPlayer)) return;
 
         try
         {

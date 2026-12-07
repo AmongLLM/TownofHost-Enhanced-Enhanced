@@ -82,6 +82,8 @@ internal static class FFAManager
 
     public static void Init()
     {
+        OpeningExilePending = Options.CurrentGameMode == CustomGameMode.FFA
+            && AmongUsClient.Instance.AmHost && !GameStates.IsFreePlay;
         if (Options.CurrentGameMode != CustomGameMode.FFA) return;
 
         FFADecreasedSpeedList = [];
@@ -100,6 +102,25 @@ internal static class FFAManager
             FFAEnterVentTime = [];
         }
     }
+
+    internal static bool OpeningExilePending { get; private set; }
+
+    internal static void FinishOpeningExile()
+    {
+        if (!OpeningExilePending) return;
+        var now = Utils.GetTimeStamp();
+        var trackVenting = FFA_DisableVentingWhenKCDIsUp.GetBool();
+        // Each client resets its visible timer in the native exile wrap-up.
+        foreach (var player in Main.AllAlivePlayerControls)
+        {
+            if (!player.CanUseKillButton()) continue;
+            player.ResetKillCooldown();
+            KillTimerManager.AllKillTimers[player.PlayerId] = Main.AllPlayerKillCooldown[player.PlayerId];
+            if (trackVenting) FFALastKill[player.PlayerId] = now;
+        }
+        OpeningExilePending = false;
+    }
+
     public static void SetData()
     {
         if (Options.CurrentGameMode != CustomGameMode.FFA) return;

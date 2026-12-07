@@ -523,7 +523,8 @@ internal class RPCHandlerPatch
                 var show = reader.ReadBoolean();
                 if (isLocalRecipient && AmongUsClient.Instance.ClientId == clientId)
                 {
-                    HudManager.Instance.Chat.SetVisible(show);
+                    if (show) IntroChatMeeting.StartLocal();
+                    else HudManager.Instance.Chat.SetVisible(false);
                 }
                 break;
             case CustomRPC.SystemChat:

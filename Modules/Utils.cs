@@ -2793,68 +2793,6 @@ public static class Utils
         return new Color(R, G, B, color.a);
     }
 
-    public static void SetChatVisibleForEveryone()
-    {
-        if (!GameStates.IsInGame || !AmongUsClient.Instance.AmHost) return;
-
-        MeetingHud.Instance = UnityEngine.Object.Instantiate(HudManager.Instance.MeetingPrefab);
-        MeetingHud.Instance.ServerStart(PlayerControl.LocalPlayer.PlayerId);
-        AmongUsClient.Instance.Spawn(MeetingHud.Instance, -2, SpawnFlags.None);
-        MeetingHud.Instance.RpcClose();
-    }
-
-    public static void SetChatVisibleSpecific(this PlayerControl player)
-    {
-        if (!GameStates.IsInGame || !AmongUsClient.Instance.AmHost || GameStates.IsMeeting) return;
-
-        if (player.IsHost())
-        {
-            HudManager.Instance.Chat.SetVisible(true);
-            return;
-        }
-
-        if (player.IsModded())
-        {
-            var modsend = CustomRpcTransport.Start(CustomRPC.ShowChat, SendOption.Reliable, player.OwnerId);
-            modsend.WritePacked(player.OwnerId);
-            modsend.Write(true);
-            CustomRpcTransport.Finish(modsend);
-            return;
-        }
-
-        var customNetId = AmongUsClient.Instance.NetIdCnt++;
-        using var owner = new OfficialPacketBuilder.BoundedWriter(SendOption.Reliable, OfficialAnticheatPolicy.Enabled);
-        var vanillasend = owner.Writer;
-        vanillasend.StartMessage(6);
-        vanillasend.Write(AmongUsClient.Instance.GameId);
-        vanillasend.WritePacked(player.OwnerId);
-
-        vanillasend.StartMessage((byte)GameDataTag.SpawnFlag);
-        vanillasend.WritePacked(1); // 1 Meeting Hud Spawn id
-        vanillasend.WritePacked(-2); // Owned by host
-        vanillasend.Write((byte)SpawnFlags.None);
-        vanillasend.WritePacked(1);
-        vanillasend.WritePacked(customNetId);
-
-        vanillasend.StartMessage(1);
-        vanillasend.WritePacked(0);
-        vanillasend.EndMessage();
-
-        vanillasend.EndMessage();
-        vanillasend.EndMessage();
-
-        vanillasend.StartMessage(6);
-        vanillasend.Write(AmongUsClient.Instance.GameId);
-        vanillasend.WritePacked(player.OwnerId);
-        vanillasend.StartMessage((byte)GameDataTag.RpcFlag);
-        vanillasend.WritePacked(customNetId);
-        vanillasend.Write((byte)RpcCalls.CloseMeeting);
-        vanillasend.EndMessage();
-        vanillasend.EndMessage();
-
-        OfficialPacketBuilder.SendCompleted(vanillasend);
-    }
-
     public static int AllPlayersCount => Main.PlayerStates.Values.Count(state => state.countTypes != CountTypes.OutOfGame);
     public static int AllAlivePlayersCount => Main.AllAlivePlayerControls.Count(pc => !pc.Is(CountTypes.OutOfGame));
     public static bool IsAllAlive => Main.PlayerStates.Values.All(state => state.countTypes == CountTypes.OutOfGame || !state.IsDead);
