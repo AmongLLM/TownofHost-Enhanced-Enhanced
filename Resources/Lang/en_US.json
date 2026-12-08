@@ -1751,7 +1751,7 @@
   "NonNeutralKillingRolesMaxPlayer": "<color=#00a5ff>Maximum</color> amount of <color=#ffff00>Non-Killing</color> <color=#7f8c8d>Neutrals</color>",
   "NeutralKillingRolesMinPlayer": "<color=#00ffff>Minimum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff0000>Killers</color>",
   "NeutralKillingRolesMaxPlayer": "<color=#00a5ff>Maximum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff0000>Killers</color>",
-  "NeutralApocalypseRolesMinPlayer": "<color=#00a5ff>Minimum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color>",
+  "NeutralApocalypseRolesMinPlayer": "<color=#00ffff>Minimum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color>",
   "NeutralApocalypseRolesMaxPlayer": "<color=#00a5ff>Maximum</color> amount of <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color>",
   "TNACanBeGuessed": "<color=#2B0804>Transformed</color> <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> Roles can be guessed",
   "CanKillTNA": "Can kill <color=#2B0804>Transformed</color> <color=#7f8c8d>Neutral</color> <color=#ff174f>Apocalypse</color> Roles",
@@ -2276,7 +2276,7 @@
   "Troller_YouFixedSabotage": "You fixed sabotage",
 
 
-  "CovenRolesMinPlayer": "<color=#00a5ff>Minimum</color> amount of <color=#ac42f2>Coven</color>",
+  "CovenRolesMinPlayer": "<color=#00ffff>Minimum</color> amount of <color=#ac42f2>Coven</color>",
   "CovenRolesMaxPlayer": "<color=#00a5ff>Maximum</color> amount of <color=#ac42f2>Coven</color>",
   "%role%CanVent": "%role% Can Vent",
   "%role%HasImpVis": "%role% Has <color=#ff1919>Impostor</color> Vision",
@@ -2890,6 +2890,8 @@
   "Message.MeCommandTargetInfo": "<size=100%><b>Selected [{0}] Player {1} ,</b></size>\n\n<size=90%>Their <color=#f34c50>friend code</color> is <u>{2}</u>.</size>\n\n<size=90%>Their <color=#f34c50>hash puid</color> is <u>{3}</u>.</size>\n\n<size=90%>Their <b><color=#ffc0cb>TOHE</color></b> status is <u>{4}</u>.</size>\n\n",
   "Message.MeCommandInvalidID": "The ID you entered seems incorrect. \nPlease use /id to get the player ID of online players",
   "Message.MeCommandNoPermission": "You are not allowed to use /me command for others",
+  "FactionSettingsTitle": "FACTION SETTINGS:",
+  "NumberOfImpostors": "Number of <color=#ff1919>Impostors</color>",
 
   "PollTitle": "〖 Poll 〗",
   "PollResultTitle": "Poll Results",
