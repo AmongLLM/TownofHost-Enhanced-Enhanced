@@ -392,6 +392,13 @@ internal class ChatCommands
                     SendRolesInfo(subArgs, PlayerControl.LocalPlayer.PlayerId);
                     break;
 
+                case "/f":
+                case "/factions":
+                case "/faction":
+                    canceled = true;
+                    SendFactionSettings(PlayerControl.LocalPlayer);
+                    break;
+
                 case "/up":
                 case "/指定":
                 case "/成为":
@@ -1636,6 +1643,45 @@ internal class ChatCommands
         SendRolesInfo(role, playerId, isUp: true);
     }
 
+    private static void SendFactionSettings(PlayerControl player)
+    {
+        if (!player.IsHost() && Options.HideGameSettings.GetBool())
+        {
+            Utils.SendMessage(GetString("Message.HideGameSettings"), player.PlayerId);
+            return;
+        }
+        if (Options.CurrentGameMode != CustomGameMode.Standard)
+        {
+            Utils.SendMessage(GetString("FactionSettingsWrongMode"), player.PlayerId);
+            return;
+        }
+
+        static string Format(OptionItem option) => $"{GetString(option.Name)}: {option.GetInt()}";
+
+        List<string> lines = [];
+        if (Options.UseVariableImp.GetBool())
+        {
+            lines.Add(Format(Options.ImpRolesMinPlayer));
+            lines.Add(Format(Options.ImpRolesMaxPlayer));
+        }
+        else
+            lines.Add($"{GetString("NumberOfImpostors")}: {GameOptionsManager.Instance.GameHostOptions.NumImpostors}");
+
+        lines.Add(Format(Options.NonNeutralKillingRolesMinPlayer));
+        lines.Add(Format(Options.NonNeutralKillingRolesMaxPlayer));
+        lines.Add(Format(Options.NeutralKillingRolesMinPlayer));
+        lines.Add(Format(Options.NeutralKillingRolesMaxPlayer));
+        lines.Add(Format(Options.NeutralApocalypseRolesMinPlayer));
+        lines.Add(Format(Options.NeutralApocalypseRolesMaxPlayer));
+        lines.Add(Format(Options.CovenRolesMinPlayer));
+        lines.Add(Format(Options.CovenRolesMaxPlayer));
+        if (Options.IndependentCovenEnabled.GetBool())
+            lines.Add(Format(Options.IndependentCovenChance) + "%");
+        lines.Add(Format(Options.NoLimitAddonsNumMax));
+
+        Utils.SendMessage(string.Join("\n", lines), player.PlayerId, $"<color={Main.ModColor}>{GetString("FactionSettingsTitle")}</color>");
+    }
+
     public static void SendRolesInfo(string role, byte playerId, bool isDev = false, bool isUp = false)
     {
         if (Options.CurrentGameMode == CustomGameMode.FFA)
@@ -1873,6 +1919,13 @@ internal class ChatCommands
                 else
                     subArgs = text.Remove(0, 2);
                 SendRolesInfo(subArgs, player.PlayerId, isDev: player.FriendCode.GetDevUser().DeBug);
+                break;
+
+            case "/f":
+            case "/factions":
+            case "/faction":
+                canceled = true;
+                SendFactionSettings(player);
                 break;
 
             case "/m":
