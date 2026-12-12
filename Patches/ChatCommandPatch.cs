@@ -396,15 +396,7 @@ internal class ChatCommands
                 case "/factions":
                 case "/faction":
                     canceled = true;
-                    var impCount = $"{GetString("NumberOfImpostors")}: {GameOptionsManager.Instance.GameHostOptions.NumImpostors}";
-                    if (Options.UseVariableImp.GetBool()) impCount = $"{GetString("ImpRolesMinPlayer")}: {Options.ImpRolesMinPlayer.GetInt()}\n{GetString("ImpRolesMaxPlayer")}: {Options.ImpRolesMaxPlayer.GetInt()}";
-                    var nnkCount = $"{GetString("NonNeutralKillingRolesMinPlayer")}: {Options.NonNeutralKillingRolesMinPlayer.GetInt()}\n{GetString("NonNeutralKillingRolesMaxPlayer")}: {Options.NonNeutralKillingRolesMaxPlayer.GetInt()}";
-                    var nkCount = $"{GetString("NeutralKillingRolesMinPlayer")}: {Options.NeutralKillingRolesMinPlayer.GetInt()}\n{GetString("NeutralKillingRolesMaxPlayer")}: {Options.NeutralKillingRolesMaxPlayer.GetInt()}";
-                    var apocCount = $"{GetString("NeutralApocalypseRolesMinPlayer")}: {Options.NeutralApocalypseRolesMinPlayer.GetInt()}\n{GetString("NeutralApocalypseRolesMaxPlayer")}: {Options.NeutralApocalypseRolesMaxPlayer.GetInt()}";
-                    var covCount = $"{GetString("CovenRolesMinPlayer")}: {Options.CovenRolesMinPlayer.GetInt()}\n{GetString("CovenRolesMaxPlayer")}: {Options.CovenRolesMaxPlayer.GetInt()}";
-                    if (Options.IndependentCovenEnabled.GetBool()) covCount += $"\n{GetString("IndependentCovenChance")}: {Options.IndependentCovenChance.GetInt()}%";
-                    var addonCount = $"{GetString("NoLimitAddonsNumMax")}: {Options.NoLimitAddonsNumMax.GetInt()}";
-                    Utils.SendMessage($"{impCount}\n{nnkCount}\n{nkCount}\n{apocCount}\n{covCount}\n{addonCount}", PlayerControl.LocalPlayer.PlayerId, $"<color={Main.ModColor}>{GetString("FactionSettingsTitle")}</color>");
+                    SendFactionSettings(PlayerControl.LocalPlayer);
                     break;
 
                 case "/up":
@@ -1651,6 +1643,45 @@ internal class ChatCommands
         SendRolesInfo(role, playerId, isUp: true);
     }
 
+    private static void SendFactionSettings(PlayerControl player)
+    {
+        if (!player.IsHost() && Options.HideGameSettings.GetBool())
+        {
+            Utils.SendMessage(GetString("Message.HideGameSettings"), player.PlayerId);
+            return;
+        }
+        if (Options.CurrentGameMode != CustomGameMode.Standard)
+        {
+            Utils.SendMessage(GetString("FactionSettingsWrongMode"), player.PlayerId);
+            return;
+        }
+
+        static string Format(OptionItem option) => $"{GetString(option.Name)}: {option.GetInt()}";
+
+        List<string> lines = [];
+        if (Options.UseVariableImp.GetBool())
+        {
+            lines.Add(Format(Options.ImpRolesMinPlayer));
+            lines.Add(Format(Options.ImpRolesMaxPlayer));
+        }
+        else
+            lines.Add($"{GetString("NumberOfImpostors")}: {GameOptionsManager.Instance.GameHostOptions.NumImpostors}");
+
+        lines.Add(Format(Options.NonNeutralKillingRolesMinPlayer));
+        lines.Add(Format(Options.NonNeutralKillingRolesMaxPlayer));
+        lines.Add(Format(Options.NeutralKillingRolesMinPlayer));
+        lines.Add(Format(Options.NeutralKillingRolesMaxPlayer));
+        lines.Add(Format(Options.NeutralApocalypseRolesMinPlayer));
+        lines.Add(Format(Options.NeutralApocalypseRolesMaxPlayer));
+        lines.Add(Format(Options.CovenRolesMinPlayer));
+        lines.Add(Format(Options.CovenRolesMaxPlayer));
+        if (Options.IndependentCovenEnabled.GetBool())
+            lines.Add(Format(Options.IndependentCovenChance) + "%");
+        lines.Add(Format(Options.NoLimitAddonsNumMax));
+
+        Utils.SendMessage(string.Join("\n", lines), player.PlayerId, $"<color={Main.ModColor}>{GetString("FactionSettingsTitle")}</color>");
+    }
+
     public static void SendRolesInfo(string role, byte playerId, bool isDev = false, bool isUp = false)
     {
         if (Options.CurrentGameMode == CustomGameMode.FFA)
@@ -1890,21 +1921,13 @@ internal class ChatCommands
                 SendRolesInfo(subArgs, player.PlayerId, isDev: player.FriendCode.GetDevUser().DeBug);
                 break;
 
-
             case "/f":
             case "/factions":
             case "/faction":
                 canceled = true;
-                var impCount = $"{GetString("NumberOfImpostors")}: {GameOptionsManager.Instance.GameHostOptions.NumImpostors}";
-                if (Options.UseVariableImp.GetBool()) impCount = $"{GetString("ImpRolesMinPlayer")}: {Options.ImpRolesMinPlayer.GetInt()}\n{GetString("ImpRolesMaxPlayer")}: {Options.ImpRolesMaxPlayer.GetInt()}";
-                var nnkCount = $"{GetString("NonNeutralKillingRolesMinPlayer")}: {Options.NonNeutralKillingRolesMinPlayer.GetInt()}\n{GetString("NonNeutralKillingRolesMaxPlayer")}: {Options.NonNeutralKillingRolesMaxPlayer.GetInt()}";
-                var nkCount = $"{GetString("NeutralKillingRolesMinPlayer")}: {Options.NeutralKillingRolesMinPlayer.GetInt()}\n{GetString("NeutralKillingRolesMaxPlayer")}: {Options.NeutralKillingRolesMaxPlayer.GetInt()}";
-                var apocCount = $"{GetString("NeutralApocalypseRolesMinPlayer")}: {Options.NeutralApocalypseRolesMinPlayer.GetInt()}\n{GetString("NeutralApocalypseRolesMaxPlayer")}: {Options.NeutralApocalypseRolesMaxPlayer.GetInt()}";
-                var covCount = $"{GetString("CovenRolesMinPlayer")}: {Options.CovenRolesMinPlayer.GetInt()}\n{GetString("CovenRolesMaxPlayer")}: {Options.CovenRolesMaxPlayer.GetInt()}";
-                if (Options.IndependentCovenEnabled.GetBool()) covCount += $"\n{GetString("IndependentCovenChance")}: {Options.IndependentCovenChance.GetInt()}%";
-                var addonCount = $"{GetString("NoLimitAddonsNumMax")}: {Options.NoLimitAddonsNumMax.GetInt()}";
-                Utils.SendMessage($"{impCount}\n{nnkCount}\n{nkCount}\n{apocCount}\n{covCount}\n{addonCount}", player.PlayerId, $"<color={Main.ModColor}>{GetString("FactionSettingsTitle")}</color>");
+                SendFactionSettings(player);
                 break;
+
             case "/m":
             case "/myrole":
             case "/minhafunção":
