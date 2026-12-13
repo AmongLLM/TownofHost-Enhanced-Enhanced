@@ -5,6 +5,7 @@ namespace TOHE;
 
 static class DoubleTrigger
 {
+    internal const float TriggerWindow = 1f;
     public static readonly HashSet<byte> PlayerIdList = [];
 
     public static readonly Dictionary<byte, float> FirstTriggerTimer = [];
@@ -15,11 +16,20 @@ static class DoubleTrigger
     {
         PlayerIdList.Clear();
         FirstTriggerTimer.Clear();
+        FirstTriggerTarget.Clear();
         FirstTriggerAction.Clear();
     }
     public static void AddDoubleTrigger(this PlayerControl killer)
     {
         PlayerIdList.Add(killer.PlayerId);
+        if (killer.AmOwner) DoubleTriggerInputPatch.Reset();
+    }
+    public static void Remove(byte playerId)
+    {
+        PlayerIdList.Remove(playerId);
+        FirstTriggerTimer.Remove(playerId);
+        FirstTriggerTarget.Remove(playerId);
+        FirstTriggerAction.Remove(playerId);
     }
     private static bool CanDoubleTrigger(this PlayerControl killer)
     {
@@ -46,7 +56,7 @@ static class DoubleTrigger
         }
         // Ignore kill interval when single action
         CheckMurderPatch.LastKillAttemptTime.Remove(killer.PlayerId);
-        FirstTriggerTimer.Add(killer.PlayerId, 1f);
+        FirstTriggerTimer.Add(killer.PlayerId, TriggerWindow);
         FirstTriggerTarget.Add(killer.PlayerId, target.PlayerId);
         FirstTriggerAction.Add(killer.PlayerId, firstAction);
         return false;

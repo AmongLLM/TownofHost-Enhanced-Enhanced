@@ -69,6 +69,60 @@ class CheckProtectPatch
         Utils.NotifyRoles(SpecifySeer: target);
     }
 }
+
+// The host owns the double-click window. Filter duplicate callbacks before sending.
+[HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.CmdCheckMurder))]
+internal static class DoubleTriggerInputPatch
+{
+    private static int lastFrame = -1;
+    private static float lastTime;
+    private static byte lastTarget;
+    private static bool lastHadPress;
+
+    internal static void Reset()
+    {
+        lastFrame = -1;
+        lastHadPress = false;
+    }
+
+    public static bool Prefix(PlayerControl __instance, [HarmonyArgument(0)] PlayerControl target)
+    {
+        if (!__instance.AmOwner || target == null || !DoubleTrigger.PlayerIdList.Contains(__instance.PlayerId)
+            || !GameStates.IsModHost || !GameStates.IsInTask || GameStates.IsHideNSeek) return true;
+
+        if (lastFrame == Time.frameCount) return false;
+
+        var player = ActiveInputManager.currentControlType == ActiveInputManager.InputType.Joystick
+            ? ConsoleJoystick.player : KeyboardJoystick.player;
+        const int kill = (int)RewiredConstsEnum.Action.ActionSecondary;
+        bool shortcut = player != null && player.GetButtonDown(kill) && !player.GetButtonPrev(kill);
+        var controller = DestroyableSingleton<PassiveButtonManager>.Instance.controller;
+        bool pressed = shortcut || (controller.touchId >= 0 && controller.GetTouch(controller.touchId).TouchStart);
+
+        // A repeated callback without a new press cannot complete a double click.
+        // Leave unrecognized input sources alone if the first press was also unobserved.
+        if (lastHadPress && !pressed && lastTarget == target.PlayerId
+            && Time.unscaledTime - lastTime < DoubleTrigger.TriggerWindow) return false;
+
+        lastFrame = Time.frameCount;
+        lastTime = Time.unscaledTime;
+        lastTarget = target.PlayerId;
+        lastHadPress = pressed;
+
+        // A single click may only use an ability, so don't enter the native isKilling state.
+        var client = AmongUsClient.Instance;
+        if (client.AmHost)
+            __instance.CheckMurder(target);
+        else
+        {
+            var writer = client.StartRpcImmediately(__instance.NetId, (byte)RpcCalls.CheckMurder, SendOption.Reliable);
+            writer.WriteNetObject(target);
+            client.FinishRpcImmediately(writer);
+        }
+        return false;
+    }
+}
+
 [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.CheckMurder))]
 class CheckMurderPatch
 {

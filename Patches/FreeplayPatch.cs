@@ -200,10 +200,6 @@ internal static class FreeplayInitialization
         Main.UnShapeShifter.Remove(player.PlayerId);
         Main.CheckShapeshift[player.PlayerId] = false;
         Main.ShapeshiftTarget.Remove(player.PlayerId);
-        DoubleTrigger.PlayerIdList.Remove(player.PlayerId);
-        DoubleTrigger.FirstTriggerTimer.Remove(player.PlayerId);
-        DoubleTrigger.FirstTriggerTarget.Remove(player.PlayerId);
-        DoubleTrigger.FirstTriggerAction.Remove(player.PlayerId);
         state.SetMainRole(role);
         if (!Main.PlayerStates.Values.Any(other => other.MainRole == previousRole))
             previousRole.GetStaticRoleClass().OnInit();

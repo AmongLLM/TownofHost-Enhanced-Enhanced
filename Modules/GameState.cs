@@ -39,6 +39,7 @@ public class PlayerState(byte playerId)
     {
         IsNecromancer = role == CustomRoles.Necromancer || (IsNecromancer && role == NecromancerBorrowedRole);
         if (role != NecromancerBorrowedRole) NecromancerBorrowedRole = CustomRoles.NotAssigned;
+        if (MainRole != role || GameStates.IsFreePlay) DoubleTrigger.Remove(PlayerId);
         MainRole = role;
         countTypes = IsNecromancer ? CountTypes.Coven : role.GetCountTypes();
         RoleClass = role.CreateRoleClass();
