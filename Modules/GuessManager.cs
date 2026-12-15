@@ -7,7 +7,6 @@ using TOHE.Roles.AddOns.Common;
 using TOHE.Roles.Core;
 using TOHE.Roles.Coven;
 using TOHE.Roles.Crewmate;
-using TOHE.Roles.Double;
 using TOHE.Roles.Impostor;
 using TOHE.Roles.Neutral;
 using UnityEngine;
@@ -859,8 +858,14 @@ public static class GuessManager
 
             if (Options.ShowOnlyEnabledRolesInGuesserUI.GetBool())
             {
-
-                List<CustomRoles> listOfRoles = CustomRolesHelper.AllRoles.Where(role => !role.IsGhostRole() && (role.IsEnable() || role.RoleExist(countDead: true))).ToList();
+                // Mini has one spawn option. Show both variants even when a preset assigned just one.
+                bool showMini = CustomRoles.Mini.IsEnable()
+                    || CustomRoles.NiceMini.RoleExist(countDead: true)
+                    || CustomRoles.EvilMini.RoleExist(countDead: true);
+                List<CustomRoles> listOfRoles = CustomRolesHelper.AllRoles.Where(role => !role.IsGhostRole()
+                    && (role is CustomRoles.NiceMini or CustomRoles.EvilMini
+                        ? showMini
+                        : role.IsEnable() || role.RoleExist(countDead: true))).ToList();
 
                 // Always show
                 if (!listOfRoles.Contains(CustomRoles.ImpostorTOHE))
@@ -982,11 +987,13 @@ public static class GuessManager
             }
             void CreateRole(CustomRoles role)
             {
-                var tempMini = Mini.IsEvilMini;
-                if (role is CustomRoles.EvilMini) Mini.IsEvilMini = true;
-                else if (role is CustomRoles.NiceMini) Mini.IsEvilMini = false;
-
-                if (40 <= info[(int)role.GetCustomRoleTeam()]) info[(int)role.GetCustomRoleTeam()] = 0;
+                var team = role switch
+                {
+                    CustomRoles.NiceMini => Custom_Team.Crewmate,
+                    CustomRoles.EvilMini => Custom_Team.Impostor,
+                    _ => role.GetCustomRoleTeam()
+                };
+                if (MaxOneScreenRole <= info[(int)team]) info[(int)team] = 0;
                 Transform buttonParent = new GameObject().transform;
                 buttonParent.SetParent(container);
                 Transform button = UnityEngine.Object.Instantiate(buttonTemplate, buttonParent);
@@ -994,14 +1001,14 @@ public static class GuessManager
                 Transform buttonMask = UnityEngine.Object.Instantiate(maskTemplate, buttonParent);
                 TextMeshPro label = UnityEngine.Object.Instantiate(textTemplate, button);
                 button.GetComponent<SpriteRenderer>().sprite = CustomButton.Get("GuessPlate");
-                if (!RoleButtons.ContainsKey(role.GetCustomRoleTeam()))
+                if (!RoleButtons.ContainsKey(team))
                 {
-                    RoleButtons.Add(role.GetCustomRoleTeam(), []);
+                    RoleButtons.Add(team, []);
                 }
-                RoleButtons[role.GetCustomRoleTeam()].Add(button);
+                RoleButtons[team].Add(button);
                 buttons.Add(button);
-                int row = info[(int)role.GetCustomRoleTeam()] / 5;
-                int col = info[(int)role.GetCustomRoleTeam()] % 5;
+                int row = info[(int)team] / 5;
+                int col = info[(int)team] % 5;
                 buttonParent.localPosition = new Vector3(-3.47f + 1.75f * col, 1.5f - 0.45f * row, -200f);
                 buttonParent.localScale = new Vector3(0.55f, 0.55f, 1f);
                 label.text = GetString(role.ToString());
@@ -1010,7 +1017,6 @@ public static class GuessManager
                 label.transform.localPosition = new Vector3(0, 0, label.transform.localPosition.z);
                 label.transform.localScale *= 1.6f;
                 label.autoSizeTextContainer = true;
-                //int copiedIndex = info[(int)role.GetCustomRoleTeam()];
 
                 button.GetComponent<PassiveButton>().OnClick.RemoveAllListeners();
                 if (PlayerControl.LocalPlayer.IsAlive()) button.GetComponent<PassiveButton>().OnClick.AddListener((UnityEngine.Events.UnityAction)(() =>
@@ -1040,10 +1046,8 @@ public static class GuessManager
 
                     }
                 }));
-                info[(int)role.GetCustomRoleTeam()]++;
+                info[(int)team]++;
                 ind++;
-
-                Mini.IsEvilMini = tempMini;
             }
             container.transform.localScale *= 0.75f;
             GuesserSelectRole(Custom_Team.Crewmate);
