@@ -408,6 +408,30 @@ class CheckForEndVotingPatch
     }
 
     // Credit：https://github.com/music-discussion/TownOfHost-TheOtherRoles
+    private static string FormatEjection(PlayerState state, string realName, string coloredRole)
+    {
+        var mode = (Options.EjectionMode)Options.CEMode.GetInt();
+        if (mode == Options.EjectionMode.None)
+            return string.Format(GetString("PlayerExiled"), realName);
+
+        // Use the same allegiance for both messages, including conversions and borrowed roles.
+        // Independent Coven is neutral. Regular Coven retains allegiance even when Soulless.
+        var team = IndependentCoven.GroupOf(state).HasValue ? Custom_Team.Neutral
+            : state.IsPlayerCovenTeam() ? Custom_Team.Coven
+            : state.IsPlayerImpostorTeam() ? Custom_Team.Impostor
+            : state.IsPlayerCrewmateTeam() ? Custom_Team.Crewmate
+            : Custom_Team.Neutral;
+
+        string TeamLabel() => ColorString(GetTeamColor(team), GetString($"Team{team}"));
+        if (mode == Options.EjectionMode.Team)
+            return team == Custom_Team.Crewmate
+                ? string.Format(GetString("IsGood"), realName)
+                : string.Format(GetString("BelongTo"), realName, TeamLabel());
+
+        var message = string.Format(GetString("PlayerIsRole"), realName, coloredRole);
+        return Options.ShowTeamNextToRoleNameOnEject.GetBool() ? $"{message} ({TeamLabel()})" : message;
+    }
+
     private static void ConfirmEjections(NetworkedPlayerInfo exiledPlayer, bool AntiBlackoutStore = false)
     {
         if (!AmongUsClient.Instance.AmHost) return;
@@ -420,8 +444,6 @@ class CheckForEndVotingPatch
         Main.LastVotedPlayer = realName;
 
         var player = GetPlayerById(exiledPlayer.PlayerId);
-        var role = GetString(exiledPlayer.GetCustomRole().ToString());
-        var crole = exiledPlayer.GetCustomRole();
         var coloredRole = GetDisplayRoleAndSubName(exileId, exileId, true);
 
         if (Options.ConfirmEgoistOnEject.GetBool() && player.Is(CustomRoles.Egoist))
@@ -472,47 +494,7 @@ class CheckForEndVotingPatch
         }
         if (!showIndependentCoven) neutralnum += independentCovenNum;
 
-        switch (Options.CEMode.GetInt())
-        {
-            case 0:
-                name = string.Format(GetString("PlayerExiled"), realName);
-                break;
-            case 1:
-                if (IndependentCoven.GroupOf(player).HasValue)
-                    name = string.Format(GetString("BelongTo"), realName, ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral")));
-
-                else if (player.GetCustomRole().IsImpostor() || player.Is(CustomRoles.Parasite) || player.Is(CustomRoles.Crewpostor) || player.Is(CustomRoles.Refugee))
-                    name = string.Format(GetString("BelongTo"), realName, ColorString(GetRoleColor(CustomRoles.Impostor), GetString("TeamImpostor")));
-
-                else if (player.GetCustomRole().IsCrewmate())
-                    name = string.Format(GetString("IsGood"), realName);
-
-                else if (player.GetCustomRole().IsNeutral() && !player.Is(CustomRoles.Parasite) && !player.Is(CustomRoles.Refugee) && !player.Is(CustomRoles.Crewpostor))
-                    name = string.Format(GetString("BelongTo"), realName, ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral")));
-
-                else if (player.GetCustomRole().IsCoven())
-                    name = string.Format(GetString("BelongTo"), realName, ColorString(GetRoleColor(CustomRoles.Coven), GetString("TeamCoven")));
-
-                break;
-            case 2:
-                name = string.Format(GetString("PlayerIsRole"), realName, coloredRole);
-                if (Options.ShowTeamNextToRoleNameOnEject.GetBool())
-                {
-                    name += " (";
-                    if (IndependentCoven.GroupOf(player).HasValue)
-                        name += ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral"));
-                    else if (player.GetCustomRole().IsImpostor() || player.Is(CustomRoles.Madmate))
-                        name += ColorString(new Color32(255, 25, 25, byte.MaxValue), GetString("TeamImpostor"));
-                    else if (player.GetCustomRole().IsNeutral() || player.Is(CustomRoles.Charmed))
-                        name += ColorString(new Color32(127, 140, 141, byte.MaxValue), GetString("TeamNeutral"));
-                    else if (player.GetCustomRole().IsCrewmate())
-                        name += ColorString(new Color32(140, 255, 255, byte.MaxValue), GetString("TeamCrewmate"));
-                    else if (player.GetCustomRole().IsCoven() || player.Is(CustomRoles.Enchanted))
-                        name += ColorString(new Color32(172, 66, 242, byte.MaxValue), GetString("TeamCoven"));
-                    name += ")";
-                }
-                break;
-        }
+        name = FormatEjection(Main.PlayerStates[exileId], realName, coloredRole);
         var DecidedWinner = false;
 
         player.GetRoleClass()?.CheckExile(exiledPlayer, ref DecidedWinner, isMeetingHud: true, name: ref name);
@@ -891,7 +873,7 @@ class MeetingHudStartPatch
         var (text, color) = GetRoleAndSubText(seer.PlayerId, target.PlayerId, isMeeting: true, useShortNames: true);
         roleText.text = Main.VisibleTasksCount ? text + GetProgressText(target) : text;
         roleText.color = color;
-        roleText.enabled = target.AmOwner || ExtendedPlayerControl.KnowRoleTarget(seer, target);
+        roleText.enabled = target.AmOwner || ExtendedPlayerControl.KnowRoleTarget(seer, target, isForMeeting: true);
 
         if (!seer.Data.IsDead && Overseer.IsRevealedPlayer(seer, target) && (target.Is(CustomRoles.Trickster) || Illusionist.IsCovIllusioned(target.PlayerId)))
             roleText.text = Overseer.GetRandomRole(seer.PlayerId) + TaskState.GetTaskState();

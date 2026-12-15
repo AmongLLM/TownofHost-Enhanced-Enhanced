@@ -113,6 +113,7 @@ public static class Options
     [
         "Ban", "Kick", "NoticeMe","NoticeEveryone", "TempBan", "OnlyCancel"
     ];
+    internal enum EjectionMode { None, Team, Role }
     public static readonly string[] ConfirmEjectionsMode =
     [
         "ConfirmEjections.None",
@@ -158,7 +159,6 @@ public static class Options
     public static OptionItem ShowApocalypseInLeftCommand;
     public static OptionItem ShowCovenInLeftCommand;
     public static OptionItem ShowIndependentCovenInLeftCommand;
-    public static OptionItem SeeEjectedRolesInMeeting;
 
     public static OptionItem KickLowLevelPlayer;
     public static OptionItem TempBanLowLevelPlayer;
@@ -257,6 +257,7 @@ public static class Options
 
     // Confirm Ejection
     public static OptionItem CEMode;
+    public static OptionItem SeeEjectedRolesInMeeting;
     public static OptionItem ShowImpRemainOnEject;
     public static OptionItem ShowNKRemainOnEject;
     public static OptionItem ShowNARemainOnEject;
@@ -1161,8 +1162,10 @@ public static class Options
         ShowIndependentCovenInLeftCommand = BooleanOptionItem.Create(60045, "ShowIndependentCovenInLeftCommand", false, TabGroup.SystemSettings, false)
             .SetParent(EnableKillerLeftCommand)
             .SetGameMode(CustomGameMode.Standard);
-        SeeEjectedRolesInMeeting = BooleanOptionItem.Create(60041, "SeeEjectedRolesInMeeting", true, TabGroup.SystemSettings, false)
-            .HideInHnS();
+        // Preserve the option's sync index. The menu places it under Ejections.
+        SeeEjectedRolesInMeeting = BooleanOptionItem.Create(60041, "SeeEjectedRolesInMeeting", true, TabGroup.ModSettings, false)
+            .HideInHnS()
+            .SetColor(new Color32(255, 238, 232, byte.MaxValue));
 
         KickLowLevelPlayer = IntegerOptionItem.Create(60050, "KickLowLevelPlayer", new(0, 100, 1), 0, TabGroup.SystemSettings, false)
             .SetValueFormat(OptionFormat.Level)
@@ -1335,9 +1338,9 @@ public static class Options
 
         // Confirm Ejections Mode
         TextOptionItem.Create(10000024, "MenuTitle.Ejections", TabGroup.ModSettings)
-            .SetGameMode(CustomGameMode.Standard)
+            .HideInHnS()
             .SetColor(new Color32(255, 238, 232, byte.MaxValue));
-        CEMode = StringOptionItem.Create(60440, "ConfirmEjectionsMode", ConfirmEjectionsMode, 2, TabGroup.ModSettings, false)
+        CEMode = StringOptionItem.Create(60440, "ConfirmEjectionsMode", ConfirmEjectionsMode, (int)EjectionMode.Role, TabGroup.ModSettings, false)
             .SetGameMode(CustomGameMode.Standard)
             .SetHeader(true)
             .SetColor(new Color32(255, 238, 232, byte.MaxValue));
@@ -1361,6 +1364,7 @@ public static class Options
             .SetGameMode(CustomGameMode.Standard)
             .SetColor(new Color32(255, 238, 232, byte.MaxValue));
         ShowTeamNextToRoleNameOnEject = BooleanOptionItem.Create(60443, "ShowTeamNextToRoleNameOnEject", false, TabGroup.ModSettings, false)
+            .SetParent(CEMode, (int)EjectionMode.Role)
             .SetGameMode(CustomGameMode.Standard)
             .SetColor(new Color32(255, 238, 232, byte.MaxValue));
         ConfirmEgoistOnEject = BooleanOptionItem.Create(60444, "ConfirmEgoistOnEject", true, TabGroup.ModSettings, false)

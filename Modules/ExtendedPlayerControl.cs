@@ -1449,13 +1449,14 @@ static class ExtendedPlayerControl
             && !Retributionist.PreventKnowRole(seer);
 
     private readonly static LogHandler logger = Logger.Handler("KnowRoleTarget");
-    public static bool KnowRoleTarget(PlayerControl seer, PlayerControl target)
+    public static bool KnowRoleTarget(PlayerControl seer, PlayerControl target, bool isForMeeting = false)
     {
         bool seerCoven = IndependentCoven.Enabled ? seer.IsPlayerCoven() || seer.IsNecromancerState() : seer.Is(Custom_Team.Coven);
         bool targetCoven = IndependentCoven.Enabled ? target.IsPlayerCoven() || target.IsNecromancerState() : target.Is(Custom_Team.Coven);
         if (Options.CurrentGameMode == CustomGameMode.FFA || GameEndCheckerForNormal.GameIsEnded) return true;
         else if (seer.Is(CustomRoles.GM) || target.Is(CustomRoles.GM) || (PlayerControl.LocalPlayer.PlayerId == seer.PlayerId && Main.GodMode.Value)) return true;
-        else if (Options.SeeEjectedRolesInMeeting.GetBool() && Main.PlayerStates[target.PlayerId].deathReason == PlayerState.DeathReason.Vote) return true;
+        else if (isForMeeting && Options.SeeEjectedRolesInMeeting.GetBool()
+            && Main.PlayerStates[target.PlayerId] is { IsDead: true, deathReason: PlayerState.DeathReason.Vote }) return true;
         else if (Altruist.HasEnabled && seer.IsMurderedThisRound()) return false;
         else if (seer.CanSeeOtherRolesAsGhost()) return true;
         else if (seer.GetCustomRole() == target.GetCustomRole() && seer.GetCustomRole().IsNK()

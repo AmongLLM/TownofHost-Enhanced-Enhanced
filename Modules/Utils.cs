@@ -509,11 +509,13 @@ public static class Utils
         return Color.white;
     }
     public static Color GetTeamColor(PlayerControl player)
+        => GetTeamColor(IndependentCoven.GroupOf(player).HasValue ? Custom_Team.Neutral : player.GetCustomRole().GetCustomRoleTeam());
+
+    internal static Color GetTeamColor(Custom_Team team)
     {
         string hexColor = string.Empty;
-        var Team = IndependentCoven.GroupOf(player).HasValue ? Custom_Team.Neutral : player.GetCustomRole().GetCustomRoleTeam();
 
-        switch (Team)
+        switch (team)
         {
             case Custom_Team.Crewmate:
                 hexColor = "#8cffff";
@@ -997,6 +999,7 @@ public static class Utils
 
         foreach (var opt in option.Children.Select((v, i) => new { Value = v, Index = i + 1 }).ToArray())
         {
+            if (!opt.Value.MatchesParentValue) continue;
             if (command)
             {
                 sb.Append("\n\n");
@@ -2229,7 +2232,7 @@ public static class Utils
 
                         // ====== Seer know target role ======
 
-                        bool KnowRoleTarget = ExtendedPlayerControl.KnowRoleTarget(seer, target);
+                        bool KnowRoleTarget = ExtendedPlayerControl.KnowRoleTarget(seer, target, isForMeeting);
 
                         string TargetRoleText = KnowRoleTarget
                                 ? $"<size={fontSize}>{seer.GetDisplayRoleAndSubName(target, false, isForMeeting, useShortNames: true)}{GetProgressText(target, seer)}</size>\r\n" : "";

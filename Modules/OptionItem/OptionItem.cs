@@ -69,6 +69,8 @@ public abstract class OptionItem
 
     // Parent and Child Info
     public OptionItem Parent { get; private set; }
+    private int? requiredParentValue;
+    internal bool MatchesParentValue => requiredParentValue == null || Parent.CurrentValue == requiredParentValue;
     public List<OptionItem> Children;
 
     public OptionBehaviour OptionBehaviour;
@@ -149,6 +151,11 @@ public abstract class OptionItem
     public OptionItem HideInHnS(CustomGameMode value = CustomGameMode.HidenSeekTOHE) => Do(i => i.HideOptionInHnS = value);
     public OptionItem HideInSpeedrun() => Do(i => i.HiddenInSpeedrun = true);
 
+    public OptionItem SetParent(OptionItem parent, int requiredValue)
+    {
+        requiredParentValue = requiredValue;
+        return SetParent(parent);
+    }
     public OptionItem SetParent(OptionItem parent) => Do(i =>
     {
         foreach (var role in Options.CustomRoleSpawnChances.Where(x => x.Value.Name == parent.Name).ToArray())
@@ -186,7 +193,7 @@ public abstract class OptionItem
     {
         return Translator.GetString(Name, ReplacementDictionary, vanilla: true);
     }
-    public virtual bool GetBool() => CurrentValue != 0 && (Parent == null || Parent.GetBool());
+    public virtual bool GetBool() => CurrentValue != 0 && MatchesParentValue && (Parent == null || Parent.GetBool());
     public virtual int GetInt() => CurrentValue;
     public virtual float GetFloat() => CurrentValue;
     public virtual string GetString()
@@ -198,7 +205,7 @@ public abstract class OptionItem
     // Deprecated IsHidden function
     public virtual bool IsHiddenOn(CustomGameMode mode)
     {
-        return IsHidden || this.Parent?.IsHiddenOn(mode) == true
+        return IsHidden || !MatchesParentValue || Parent?.IsHiddenOn(mode) == true
             || (HideOptionInFFA != CustomGameMode.All && HideOptionInFFA == mode)
             || (HideOptionInHnS != CustomGameMode.All && HideOptionInHnS == mode)
             || (HiddenInSpeedrun && mode == CustomGameMode.Speedrun)

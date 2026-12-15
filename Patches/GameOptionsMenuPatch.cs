@@ -201,6 +201,17 @@ public static class GameOptionsMenuPatch
         // Settings RPCs use AllOptions indices. Sort only the menu's view of them.
         var options = OptionItem.AllOptions;
         var indices = Enumerable.Range(0, options.Count).Where(index => options[index].Tab == tab).ToArray();
+        if (tab == TabGroup.ModSettings)
+        {
+            var rows = indices.ToList();
+            int team = rows.Find(index => options[index] == Options.ShowTeamNextToRoleNameOnEject);
+            int meeting = rows.Find(index => options[index] == Options.SeeEjectedRolesInMeeting);
+            rows.Remove(team);
+            rows.Remove(meeting);
+            int mode = rows.FindIndex(index => options[index] == Options.CEMode);
+            rows.InsertRange(mode + 1, [team, meeting]);
+            return rows.ToArray();
+        }
         if (tab is not (TabGroup.ImpostorRoles or TabGroup.CrewmateRoles or TabGroup.NeutralRoles or TabGroup.Addons))
             return indices;
 
@@ -673,7 +684,8 @@ public static class ToggleOptionPatch
             var item = OptionItem.AllOptions[index];
             //Logger.Info($"{item.Name}, {index}", "ToggleOption.Initialize.TryGetValue");
             __instance.TitleText.text = item.GetName();
-            __instance.CheckMark.enabled = item.GetBool();
+            // Hidden children are initialized too. Keep the saved checkmark when their parent changes.
+            __instance.CheckMark.enabled = item.CurrentValue != 0;
             return false;
         }
         return true;
