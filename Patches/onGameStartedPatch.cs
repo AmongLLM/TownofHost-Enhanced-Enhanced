@@ -38,7 +38,16 @@ internal class ChangeRoleSettings
             if (GameStates.IsHideNSeek)
             {
                 if (__instance.AmHost) ServerLimits.NormalizeHideNSeekImpostors(Main.HideNSeekOptions.MaxPlayers);
-                Main.HideNSeekOptions.NumImpostors = Math.Min(Options.NumImpostorsHnS.GetInt(), Main.HideNSeekOptions.MaxPlayers / 2);
+                int numImpostors = Math.Min(Options.NumImpostorsHnS.GetInt(), Main.HideNSeekOptions.MaxPlayers / 2);
+                if (__instance.AmHost)
+                {
+                    int participants = Main.AllPlayerControls.Count(player => player.Data != null &&
+                        !player.Data.Disconnected && !SelectRolesPatch.IsGameMaster(player));
+                    // Keep a hider in playable rounds, even when GMs reduce the number of participants.
+                    numImpostors = Math.Min(numImpostors, Math.Max(1, participants - 1));
+                }
+
+                Main.HideNSeekOptions.NumImpostors = numImpostors;
                 Main.AliveImpostorCount = Main.HideNSeekOptions.NumImpostors;
             }
 
@@ -795,6 +804,9 @@ internal class SelectRolesPatch
 
         if (GameStates.IsHideNSeek)
         {
+            // Native Hide & Seek role selection excludes dead players. Mark GMs
+            // before selection to avoid detouring AssignRolesForTeam, which
+            // caused an IL2CPP crash when starting the round.
             foreach (var player in Main.AllPlayerControls.Where(IsGameMaster))
             {
                 player.RpcSetCustomRole(CustomRoles.GM);
@@ -835,18 +847,6 @@ internal class SelectRolesPatch
     }
 }
 
-// Remove GMs from the actual native list, so a configured seeker cannot become a GM.
-[HarmonyPatch(typeof(LogicRoleSelectionHnS), nameof(LogicRoleSelectionHnS.AssignRolesForTeam))]
-internal static class HideNSeekGameMasterCandidates
-{
-    public static void Prefix(Il2CppSystem.Collections.Generic.List<NetworkedPlayerInfo> __0, ref int __3)
-    {
-        if (!AmongUsClient.Instance.AmHost || !GameStates.IsHideNSeek || __0 == null) return;
-        for (int index = __0.Count - 1; index >= 0; index--)
-            if (SelectRolesPatch.IsGameMaster(Utils.GetPlayerById(__0[index].PlayerId))) __0.RemoveAt(index);
-        __3 = Math.Clamp(__3, 0, __0.Count);
-    }
-}
 [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.RpcSetRole)), HarmonyPriority(Priority.High)]
 public static class RpcSetRoleReplacer
 {
