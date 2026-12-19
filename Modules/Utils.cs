@@ -1006,7 +1006,6 @@ public static class Utils
                 command = false;
             }
 
-            if (opt.Value.Name == "Maximum") continue; //Maximumの項目は飛ばす
             if (opt.Value.Name == "DisableSkeldDevices" && !GameStates.SkeldIsActive && !GameStates.DleksIsActive) continue;
             if (opt.Value.Name == "DisableMiraHQDevices" && !GameStates.MiraHQIsActive) continue;
             if (opt.Value.Name == "DisablePolusDevices" && !GameStates.PolusIsActive) continue;
