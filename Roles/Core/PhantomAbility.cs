@@ -15,7 +15,8 @@ public static class PhantomAbility
         => AmongUsClient.Instance != null && AmongUsClient.Instance.AmConnected
             && IsEnabled(player) && player.AmOwner && player.IsAlive() && !player.Data.IsDead
             && !player.Data.Disconnected && GameStates.IsInTask && !AmongUsClient.Instance.IsGameOver
-            && player.moveable && !player.walkingToVent && !player.inMovingPlat && !player.inVent
+            && player.moveable && !player.IsInVentOrTransitioning() && !player.inMovingPlat
+            && !player.onLadder && !player.MyPhysics.Animations.IsPlayingAnyLadderAnimation()
             && !Minigame.Instance;
 
     public static bool CanHandle(PlayerControl player, RoleTypes requiredRole = RoleTypes.Phantom)
@@ -26,7 +27,8 @@ public static class PhantomAbility
             || player.Data.Disconnected || player.Data.IsDead || !player.IsAlive()
             || player.Data.Role == null || player.Data.Role.Role != requiredRole
             || requiredRole is not (RoleTypes.Phantom or RoleTypes.Shapeshifter)
-            || player.inVent || player.walkingToVent || player.inMovingPlat) return false;
+            || player.IsInVentOrTransitioning() || player.inMovingPlat
+            || player.onLadder || player.MyPhysics.Animations.IsPlayingAnyLadderAnimation()) return false;
         var role = player.GetRoleClass();
         return role != null && role.UsesPhantomAbility && role._Player == player
             && Main.PlayerStates.TryGetValue(player.PlayerId, out var state) && state == role._state;

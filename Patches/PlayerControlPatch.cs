@@ -1737,11 +1737,13 @@ class CoExitVentPatch
 
     public static void Postfix(PlayerPhysics __instance, [HarmonyArgument(0)] int id, ref Il2CppSystem.Collections.IEnumerator __result)
     {
-        if (GameStates.IsHideNSeek) return;
-        Logger.Info($" {__instance.myPlayer.GetNameWithRole().RemoveHtmlTags()}, Vent ID: {id}", "CoExitVent");
-
         var player = __instance.myPlayer;
-        if (Options.CurrentGameMode == CustomGameMode.CandR) player.walkingToVent = false;
+        if (player == null) return;
+        // Forced vent exits (including Chameleon's desynced boot) must release the entry flag.
+        player.walkingToVent = false;
+
+        if (GameStates.IsHideNSeek) return;
+        Logger.Info($" {player.GetNameWithRole().RemoveHtmlTags()}, Vent ID: {id}", "CoExitVent");
         if (Options.CurrentGameMode == CustomGameMode.FFA && FFAManager.FFA_DisableVentingWhenKCDIsUp.GetBool())
         {
             FFAManager.CoExitVent(player);

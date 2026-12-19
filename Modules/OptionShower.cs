@@ -162,7 +162,7 @@ public static class OptionShower
         for (int i = 0; i < option.Children.Count; i++)
         {
             var child = option.Children[i];
-            if (child.Name == "Maximum" || child.IsHiddenOn(Options.CurrentGameMode)) continue;
+            if (child.IsHiddenOn(Options.CurrentGameMode)) continue;
             for (int indent = 1; indent < depth; indent++) sb.Append(Utils.ColorString(color, "┃"));
             sb.Append(Utils.ColorString(color, i == option.Children.Count - 1 ? "┗ " : "┣ "));
             sb.Append($"{child.GetName()}: {child.GetString()}\n");

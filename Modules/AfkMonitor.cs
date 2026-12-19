@@ -86,9 +86,8 @@ public static class AfkMonitor
 
     private static AfkIdentity Identity(PlayerControl player) => new(player.PlayerId, player.OwnerId, player.Pointer);
 
-    private static bool IsPaused(PlayerControl player) => player.inVent || player.walkingToVent
+    private static bool IsPaused(PlayerControl player) => player.IsInVentOrTransitioning()
         || player.onLadder || player.inMovingPlat || !player.moveable || player.MyPhysics == null
-        || player.MyPhysics.Animations.IsPlayingEnterVentAnimation()
         || player.MyPhysics.Animations.IsPlayingAnyLadderAnimation();
 
     // Called from the host HUD update. No private coroutine or repeated delayed callbacks.

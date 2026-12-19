@@ -910,8 +910,8 @@ internal class PlayerPhysicsRPCHandlerPatch
 
         if (!Main.MeetingIsStarted)
         {
-            if (Options.CurrentGameMode != CustomGameMode.CandR || (RpcCalls)callId == RpcCalls.EnterVent)
-                __instance.myPlayer.walkingToVent = true;
+            if ((RpcCalls)callId == RpcCalls.EnterVent)
+                player.walkingToVent = true;
             VentSystemDeterioratePatch.ForceUpdate = true;
         }
 

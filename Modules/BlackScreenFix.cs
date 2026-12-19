@@ -118,9 +118,8 @@ internal static class BlackScreenFix
 
     private static bool Ready(PlayerControl player, bool automatic = false) => GameStates.IsInTask && !ExileController.Instance
         && (!automatic || player.moveable)
-        && !AntiBlackout.SkipTasks && !AntiBlackout.IsCached && !player.inVent && !player.walkingToVent
+        && !AntiBlackout.SkipTasks && !AntiBlackout.IsCached && !player.IsInVentOrTransitioning()
         && !player.onLadder && !player.inMovingPlat && player.MyPhysics != null
-        && !player.MyPhysics.Animations.IsPlayingEnterVentAnimation()
         && !player.MyPhysics.Animations.IsPlayingAnyLadderAnimation();
 
     private static PlayerControl FindGhost() => Main.AllPlayerControls.FirstOrDefault(player =>

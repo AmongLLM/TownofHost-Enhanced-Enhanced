@@ -751,7 +751,7 @@ static class ExtendedPlayerControl
         // If player is inside a vent, we get the nearby vents that the player can snapto and insert them to the top of the list
         // Idk how to directly get the vent a player is in, so just assume the closet vent from the player is the vent that player is in
         // Not sure about whether inVent flags works 100% correct here. Maybe player is being kicked from a vent and inVent flags can return true there
-        if ((player.MyPhysics.Animations.IsPlayingEnterVentAnimation() || player.walkingToVent || player.inVent) && vents[0] != null)
+        if (player.IsInVentOrTransitioning() && vents[0] != null)
         {
             var nextvents = vents[0].NearbyVents.ToList();
             nextvents.RemoveAll(v => v == null);
@@ -1555,16 +1555,26 @@ static class ExtendedPlayerControl
         return false;
     }
 
+    public static bool IsInVentOrTransitioning(this PlayerControl player)
+    {
+        if (player.inVent || player.walkingToVent) return true;
+
+        var animations = player.MyPhysics?.Animations;
+        if (animations == null || animations.group == null || animations.Animator == null) return false;
+
+        // inVent clears before the exit animation finishes.
+        return animations.IsPlayingEnterVentAnimation()
+            || (animations.group.ExitVentAnim != null && animations.Animator.IsPlaying(animations.group.ExitVentAnim));
+    }
+
     public static bool CanBeTeleported(this PlayerControl player)
     {
         if (player.Data == null // Check if PlayerData is not null
             || Main.MeetingIsStarted
             // Check target status
             || !player.IsAlive()
-            || player.inVent
-            || player.walkingToVent
+            || player.IsInVentOrTransitioning()
             || player.inMovingPlat // Moving Platform on Airhip and Zipline on Fungle
-            || player.MyPhysics.Animations.IsPlayingEnterVentAnimation()
             || player.onLadder || player.MyPhysics.Animations.IsPlayingAnyLadderAnimation()
             || Pelican.IsEaten(player.PlayerId)
             || MoonDancer.IsBlasted(player.PlayerId))

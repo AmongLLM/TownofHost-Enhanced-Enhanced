@@ -5,6 +5,19 @@ using static TOHE.Translator;
 
 namespace TOHE.Patches.HideNSeek;
 
+[HarmonyPatch(typeof(LogicGameFlowHnS), nameof(LogicGameFlowHnS.SeekerAdminMapEnabled))]
+internal static class SeekerAdminMapLobbyPatch
+{
+    public static bool Prefix(PlayerControl player, ref bool __result)
+    {
+        // AdminButton.Refresh can run before the ship and player role exist.
+        if (ShipStatus.Instance != null && player != null && player.Data?.Role != null) return true;
+
+        __result = false;
+        return false;
+    }
+}
+
 [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.CheckMurder))]
 class CheckMurderInHidenSeekPatch
 {
